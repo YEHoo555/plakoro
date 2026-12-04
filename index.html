@@ -1,6 +1,9 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PLAKORO 配招台</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
 /* Layout: character picker on top, one field mat (HP + 4 slots) in the middle, full move pool below. */
@@ -25,6 +28,7 @@
   --t-steel: #7d8da0;
   --t-sky: #6f8be0;
   --t-none: #cfcabd;
+  --t-dragon: #8a7a1c;
   --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-num: "Space Grotesk", "Noto Sans TC", system-ui, sans-serif;
 }
@@ -42,6 +46,7 @@
 }
 * { box-sizing: border-box; }
 body {
+  margin: 0;
   background: var(--bg); color: var(--fg);
   font-family: var(--font-body); font-size: 15px; line-height: 1.55;
   padding-block: 20px 40px;
@@ -65,6 +70,7 @@ h2 { font-size: .8rem; font-weight: 700; letter-spacing: .12em; color: var(--mut
 [data-t="悪"] { --tc: var(--t-dark); --tf: #fff; }
 [data-t="鋼"] { --tc: var(--t-steel); --tf: #fff; }
 [data-t="空"] { --tc: var(--t-sky); --tf: #fff; }
+[data-t="竜"] { --tc: var(--t-dragon); --tf: #fff; }
 [data-t="無"] { --tc: var(--t-none); --tf: #1b1b1b; }
 .en {
   display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px;
@@ -150,6 +156,8 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
 .foot { color: var(--muted); font-size: .8rem; }
 @media (prefers-reduced-motion: no-preference) { .mv, .ch, .btn { transition: border-color .12s, background-color .12s; } }
 </style>
+</head>
+<body>
 
 <div class="wrap">
   <header>
@@ -179,7 +187,7 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
     <span><i class="dir">左</i><i class="dir">右</i>側躺</span>
   </section>
 
-  <p class="foot">非官方整理，招式名稱用日文原名。資料來源：競技玩具研究所、空中研究所、Bandai 官方網站，更新至 2026/09/27。</p>
+  <p class="foot">非官方整理，招式名稱用日文原名。資料來源：競技玩具研究所、空中研究所、Bandai 官方網站、PLAKORO 資料站。招式資料更新至 2026/09/27（七夕青鳥、快龍、甲賀忍蛙、小鍛匠、勾魂眼、波士可多拉、烈空坐、吉利蛋為 2026/12/05），HP 與弱點更新至 2026/12/04；耿鬼與巨金怪的 HP 尚未確認，暫以 120 計。</p>
 </div>
 
 <script>
@@ -272,7 +280,7 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
 'サイコショット|超|超超超|30||上下前後:+20\n' +
 'サイコキネシス|超|超超超|20||上前後:~對手擲 3 顆能量骰，出現最多的同屬性數量 ×10，追加等量傷害\n' +
 'リフレクション|超|超超超超|-|~造成對手最後選的招式所標示的傷害（無視該招式的角色骰效果）|上左右:~此招式造成的傷害變 2 倍') },
-    { k: 'gengar', tw: '耿鬼', jp: 'ゲンガー', t: '悪', hp: null, w: null, src: '啟程套組 07', m: P(
+    { k: 'gengar', tw: '耿鬼', jp: 'ゲンガー', t: '悪', hp: null, w: '超', src: '啟程套組 07', m: P(
 'ガスでつつむ|悪|悪|10||上左右:+10\n' +
 'ホロウショット|悪|悪悪|20||上前後:+20\n' +
 'まっさかさま|悪|悪悪|20||上左右:~下回合對手的角色骰朝向固定為「下」\n' +
@@ -280,7 +288,7 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
 'ヘドロばくだん|悪|悪悪悪|30||上後左右:+20\n' +
 'ファントムトリック|悪|悪悪悪悪|10||上下前後:~對手擲 3 次角色骰，每出現一次「下」或「後」，追加 40 傷害\n' +
 'サイコウェーブ|超|超無無無|30||上:+40') },
-    { k: 'meta', tw: '巨金怪', jp: 'メタグロス', t: '鋼', hp: null, w: null, src: '啟程套組 08', m: P(
+    { k: 'meta', tw: '巨金怪', jp: 'メタグロス', t: '鋼', hp: null, w: '炎', src: '啟程套組 08', m: P(
 'ビーム|鋼|鋼|10||上前:+20\n' +
 'しそくえんざん|鋼|鋼鋼|20||上前左右:~下回合自己的角色骰朝向，固定為此招式擲出的朝向\n' +
 'ワイドプレス|鋼|鋼鋼|20||左右:+30\n' +
@@ -288,7 +296,7 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
 'コメットパンチ|鋼|鋼鋼鋼|20||上前:+40\n' +
 'ヘビーボンバー|鋼|鋼鋼鋼鋼|40||上左右:+40/下前後:m2\n' +
 'だいばくはつ|無|無無無無無|100||上:~此招式對自己的傷害歸零') },
-    { k: 'lucario', tw: '路卡利歐', jp: 'ルカリオ', t: '闘', hp: null, w: null, src: '啟程套組 09', m: P(
+    { k: 'lucario', tw: '路卡利歐', jp: 'ルカリオ', t: '闘', hp: 120, w: '炎', src: '啟程套組 09', m: P(
 'キック|闘|闘|10||上前:+10\n' +
 'はっけい|闘|闘闘|20||上前:O1\n' +
 'はどうナックル|闘|闘闘|20||上前後:~自身剩餘 HP 在 80 以下時，追加 30 傷害\n' +
@@ -360,7 +368,89 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
 'ベノムスリップ|悪|悪悪|20||上前左右:~對手也擲角色骰，若出現「後」「下」「左」「右」，追加 20 傷害|B\n' +
 'どくどくボンバー|悪|悪悪悪|30||上前後:~若上個自己回合「どくガス」的能量骰成功，追加 30 傷害|B\n' +
 'ヘドロタックル|悪|悪悪悪|20||上左右:+40/下前後:S20|B\n' +
-'いやがらせベノム|悪|悪悪悪悪|20||上左右:~若上個對手回合，對手招式的能量骰失敗，追加 50 傷害|B') }
+'いやがらせベノム|悪|悪悪悪悪|20||上左右:~若上個對手回合，對手招式的能量骰失敗，追加 50 傷害|B') },
+    { k: 'altaria', tw: '七夕青鳥', jp: 'チルタリス', t: '空', hp: 120, w: '水', src: '啟程套組 10', m: P(
+'つつく|空|空|10||上前:+20\n' +
+'ふわふわひこう|空|空空|20||上左右:~對手下回合的角色骰擲出「左」或「右」時，自己不會受到那個招式的傷害（傷害以外的效果照受）\n' +
+'はねやすめ|空|空空|-|H20|上左右:h20\n' +
+'つばめがえし|空|空空空|30||上前:+20\n' +
+'そらをとぶ|空|空空空|40||上左右:~對手下回合，自己不會受到招式傷害（傷害以外的效果照受）/下前後:~這個招式會失敗\n' +
+'ゴッドバード|空|空空空空|30||上前:+50/下後:m2\n' +
+'ムーンフォース|超|超無無無|30||上左右:~對手是「龍」屬性時，追加 40 傷害') },
+    { k: 'dragonite', tw: '快龍', jp: 'カイリュー', t: '竜', hp: 120, w: '竜', src: '啟程套組 11', m: P(
+'りゅうのはどう|竜|水雷|20||上前:+30/下後:m1\n' +
+'ツメできりさく|竜|雷雷|20||上左右:+20\n' +
+'たたきつぶす|竜|水水水|20||上前後:+30\n' +
+'ドラゴンブラスト|竜|水水水雷雷|60||上前後:+40\n' +
+'スケイルプレス|水|水水無無|30||上前:R50\n' +
+'ハリケーンテール|雷|雷雷無無|20|~此招式共擲 3 次角色骰|上左右:~每次角色骰成功，追加 20 傷害\n' +
+'しんそく|無|無無無無|30||上:+40') },
+    { k: 'greninja', tw: '甲賀忍蛙', jp: 'ゲッコウガ', t: '水', hp: 120, w: '草', src: '探險盒組 02', m: P(
+'つじぎり|悪|悪無無無|30||上前後:+30\n' +
+'みずでっぽう|水|水|10||上前:+20\n' +
+'かすみぎり|水|水水|20||上:+40\n' +
+'ぶんしんのじゅつ|水|水水水水|-|~此招式共擲 2 次角色骰|上左右:~每次角色骰成功，追加 40 傷害\n' +
+'くさわけ|草|草無無|20||上前:+30\n' +
+'けたぐり|闘|闘無無|20||上左右:+20\n' +
+'たきのぼり|水|水水|20||上前後:+20\n' +
+'へんげぎり|水|水水|20||上前左右:~選自己 1 顆能量骰，隨意重新配置改裝晶片（使用自己擁有的改裝晶片）\n' +
+'みずしゅりけん|水|水水水|-|~此招式共擲 3 次角色骰|上左右:~每次角色骰成功，追加 20 傷害\n' +
+'かげうち|超|超無無|20||上前:+30') },
+    { k: 'tinkatink', tw: '小鍛匠', jp: 'カヌチャン', t: '超', hp: 120, w: '炎', src: '探險盒組 02', m: P(
+'たたく|超|超|10||上前:+20\n' +
+'ようせいのかぜ|超|超超|10||上左右:+30\n' +
+'ハンマーストライク|超|超超超|10||上前後:+60/下左右:m2\n' +
+'じゃれつく|超|超超超超|10|O1|上左右:+40\n' +
+'メタルクロー|鋼|鋼無|10||上:+40\n' +
+'どつく|超|超|10||上左右:+10\n' +
+'ドレインキッス|超|超超|10|H10|上前:+30\n' +
+'なきわめく|超|超超超|10||上前左右:+30\n' +
+'ワイルドスタンプ|超|超超超|10||上左右:+50/下前後:S30\n' +
+'ワンダーインパクト|超|超超超超|10||上前後:+60') },
+    { k: 'sableye', tw: '勾魂眼', jp: 'ヤミラミ', t: '悪', hp: 120, w: '超', src: '探險盒組 02', m: P(
+'ツメでひっかく|悪|悪|10||上前後:+10\n' +
+'だましうち|悪|悪悪|20||上後:+20\n' +
+'ほりかえす|悪|悪悪|30||上前左右:~選對手下一個招式擲出的 1 顆能量骰，要求重新擲（由自己選擇要重擲的能量骰）\n' +
+'そそのかす|悪|悪悪悪|20||上左右:~對手下一回合，對手使用的招式由自己選擇\n' +
+'こごえるかぜ|水|水|20||上前:+20\n' +
+'ダークロー|悪|悪|10||上:+30\n' +
+'ころばす|悪|悪悪|20||上前後:~對手下一回合，對手的角色骰朝向固定為「後」\n' +
+'あくのはどう|悪|悪悪悪|20||上前:+30\n' +
+'ジュエルフラッシュ|悪|悪悪悪悪|50||上前左右:~選對手下一個招式擲出的 2 顆能量骰，要求重新擲（由自己選擇要重擲的能量骰）\n' +
+'サイケこうせん|超|超超|30||上前:+20') },
+    { k: 'aggron', tw: '波士可多拉', jp: 'ボスゴドラ', t: '鋼', hp: 120, w: '闘', src: '探險盒組 02', m: P(
+'メタルクロー|鋼|鋼|10||上:+30\n' +
+'はがねのずつき|鋼|鋼鋼|10||上左右:+20\n' +
+'タイラントシールド|鋼|鋼鋼鋼|30||上前後:~對手下一回合，自己受到的傷害在 40 以下時，不會受到那個傷害\n' +
+'とつげき|鋼|鋼鋼鋼鋼|40||上前:+40/下後:S40\n' +
+'がんせきふうじ|闘|闘無無無|30||上前後:O1\n' +
+'ぶつかる|鋼|鋼|10||上前左右:+10\n' +
+'こうてつボディ|鋼|鋼鋼|20||上前左右:~對手下一回合，自己受到的傷害在 30 以下時，不會受到那個傷害\n' +
+'パワフルスチール|鋼|鋼鋼鋼|20||上左右:~若對手上一回合沒有對自己造成招式傷害，追加 40 傷害\n' +
+'アイアンヘッド|鋼|鋼鋼鋼|30||上前後:+20\n' +
+'れいとうパンチ|水|水無無無|20||上左右:+20') },
+    { k: 'rayquaza', tw: '烈空坐', jp: 'レックウザ', t: '竜', hp: 120, w: '竜', src: '探險盒組 02', m: P(
+'ひきさく|竜|炎|20||上左右:+10\n' +
+'りゅうのはどう|竜|炎炎|30||上前:+30/下後:m2\n' +
+'ワイドブレイカー|竜|炎炎雷|30||左右:O1\n' +
+'げきりんランページ|竜|炎炎炎雷雷|60||上前:+60\n' +
+'ドラゴンフレイム|炎|炎炎無無|40||上左右:+30/下前後:S30\n' +
+'たつまき|竜|雷|10||上前左右:+10\n' +
+'ドラゴンクロー|竜|炎雷|20||上前:+30\n' +
+'ドラゴンテール|竜|炎雷雷|30||上左右:+20\n' +
+'ドラゴンバースト|竜|炎無無無|10||上前:~依擲出的雷能量數量 ×20，追加傷害\n' +
+'かみなり|雷|雷雷雷|30||上:+60') },
+    { k: 'chansey', tw: '吉利蛋', jp: 'ラッキー', t: '無', hp: 120, w: '闘', src: '探險盒組 02', m: P(
+'はたく|無|空空|20||上:+40\n' +
+'チャンスタックル|無|空空|20|~自己下一回合，可以重新擲角色骰 1 次|上:~改成可以重新擲角色骰 2 次，而不是 1 次\n' +
+'まるまるアタック|無|空空空|20||上:+50\n' +
+'ドレインビンタ|無|空空空空|30||上:H50\n' +
+'シャドーボール|超|超無無無|20||上前:+30\n' +
+'ひらてうち|無|空|10||上:+40\n' +
+'タマゴうみ|無|空空|-|H20|上:~自己回復全部 HP\n' +
+'ラッキーパンチ|無|空空空|30||上:~自己下一回合，可以重新擲角色骰 1 次\n' +
+'ぶちかます|無|空空空空|40||上:+60\n' +
+'かえんほうしゃ|炎|炎無無無|30||上:+30/下:m1') }
   ];
   var CH = {};
   CHARS.forEach(function (c) { CH[c.k] = c; });
@@ -439,6 +529,7 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
       slots += s < picks.length ? moveHTML(c, c.m[picks[s]], picks[s], 'field')
         : '<div class="empty">空位<br>從下方挑一張招式</div>';
     }
+    if (!c.m.length) slots = '<div class="empty" style="grid-column:1/-1">這隻角色的招式卡資料還沒收錄。<br>收錄後就能在這裡配招。</div>';
     var last = S.last[c.k];
     var lastHTML = (typeof last === 'number' && picks.indexOf(last) >= 0)
       ? '上回合使用：<b>' + c.m[last].n + '</b><button type="button" class="btn" data-act="clearlast">清除</button>'
@@ -469,6 +560,7 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
 
     var out = '';
     c.m.forEach(function (m, i) { if (visible(m)) out += moveHTML(c, m, i, 'pool'); });
+    if (!out) out = '<p class="foot">招式卡資料還沒收錄。</p>';
     document.getElementById('pool').innerHTML = out;
   }
 
@@ -501,5 +593,5 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
   render();
 })();
 </script>
-
-</body></html>
+</body>
+</html>
