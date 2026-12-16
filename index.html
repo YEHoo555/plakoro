@@ -577,7 +577,9 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
 
   function render() {
     var c = CH[S.ch], picks = S.picks[c.k];
-    document.getElementById('chars').innerHTML = CHARS.filter(function (x) { return !x.hid || S.rev[x.k]; }).map(function (x) {
+    document.getElementById('chars').innerHTML = CHARS.filter(function (x) { return !x.hid; }).map(function (x0) {
+      var x = x0, nx = x0.evo;
+      while (nx && S.rev[nx] && CH[nx]) { x = CH[nx]; nx = x.evo; }
       return '<button type="button" class="ch" data-act="char" data-k="' + x.k + '" data-t="' + x.t + '" aria-pressed="' + (x.k === S.ch) + '">' +
         '<span class="nm"><i></i>' + x.tw + '</span><span class="jp">' + x.jp + '</span></button>';
     }).join('');
