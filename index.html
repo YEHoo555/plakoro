@@ -157,6 +157,72 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
 .legend { color: var(--muted); font-size: .82rem; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 .legend span { display: inline-flex; gap: 5px; align-items: center; }
 .foot { color: var(--muted); font-size: .8rem; }
+
+/* mobile-first shell: sticky status bar + character sheet */
+html.lock { overflow: hidden; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 40; }
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg);
+  display: flex; flex-direction: column; gap: 6px; padding: 6px 0 8px; border-bottom: 1px solid var(--line);
+}
+.tb1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.whobtn {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 12px;
+  background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); border-radius: 10px; font-weight: 900; font-size: 1rem;
+}
+.whobtn .nm2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .hp { gap: 6px; flex: none; }
+.topbar .hp .btn.sq { width: 42px; height: 44px; }
+.topbar .hp input { min-width: 0; width: 4ch; font-size: 1.35rem; padding: 4px 2px; height: 44px; }
+.tb2 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sl {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; min-height: 38px; padding: 0 8px;
+  background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--tc, var(--line)); border-radius: 8px;
+  font-size: .78rem; font-weight: 700; text-align: left;
+}
+.sl span.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl .x { color: var(--muted); font-weight: 500; flex: none; }
+.sl.used { border-bottom: 3px solid var(--warn); }
+.sl.none { border-style: dashed; border-left-width: 1px; color: var(--muted); justify-content: center; font-weight: 500; }
+.sheet { position: fixed; inset: 0; z-index: 50; display: none; align-items: flex-end; justify-content: center; }
+.sheet.open { display: flex; }
+.sheet .bd { position: absolute; inset: 0; background: rgba(8, 12, 24, .55); border: 0; }
+.sheet .panel {
+  position: relative; width: 100%; max-width: 680px; max-height: 84%; overflow: auto; background: var(--surface);
+  border-radius: 18px 18px 0 0; border: 1px solid var(--line);
+  padding: 14px max(16px, env(safe-area-inset-left, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-right, 0px));
+}
+.sheet .ph { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.sheet .ph h2 { margin: 0; font-size: .9rem; }
+.btn.sm { padding: 4px 10px; font-size: .78rem; }
+.legend .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; width: 100%; }
+.legend .grid span { gap: 8px; }
+.mat .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--muted); font-size: .85rem; }
+.mat .meta b { color: var(--fg); }
+.chars { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.ch { min-height: 48px; }
+@media (max-width: 520px) {
+  body { padding-block: 10px 28px; font-size: 14px; }
+  .wrap { gap: 14px; }
+  h1 { font-size: 1.2rem; }
+  .sub { display: none; }
+  .mat { padding: 12px; gap: 10px; border-radius: 14px; }
+  .mv { padding: 10px; gap: 6px; border-radius: 11px; }
+  .mv .name { font-size: .98rem; }
+  .mv .dmg { font-size: 1.35rem; }
+  .mv .efs { font-size: .84rem; gap: 4px; }
+  .dir { width: 28px; height: 28px; }
+  .dir.in { width: 22px; height: 22px; }
+  .dirs { max-width: 120px; }
+  .en { width: 22px; height: 22px; font-size: .75rem; border-radius: 6px; }
+  .btn { padding: 9px 14px; }
+  .mv .acts .btn { flex: 1; min-height: 44px; }
+  .pool { gap: 8px; }
+  .fl { padding: 8px 14px; }
+  .slots { grid-template-columns: 1fr; }
+  .empty { min-height: 64px; }
+}
 @media (prefers-reduced-motion: no-preference) { .mv, .ch, .btn { transition: border-color .12s, background-color .12s; } }
 </style>
 </head>
@@ -168,10 +234,15 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
     <p class="sub">選角色，從招式卡中挑 4 張擺上場。</p>
   </header>
 
-  <section aria-labelledby="h-char">
-    <h2 id="h-char">角色</h2>
-    <div class="chars" id="chars"></div>
-  </section>
+  <div class="topbar" id="topbar"></div>
+
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="選角色">
+    <button type="button" class="bd" data-act="closepick" aria-label="關閉"></button>
+    <div class="panel">
+      <div class="ph"><h2 id="h-char">選角色</h2><button type="button" class="btn" data-act="closepick">關閉</button></div>
+      <div class="chars" id="chars"></div>
+    </div>
+  </div>
 
   <section class="mat" id="mat" aria-label="場上"></section>
 
@@ -181,14 +252,7 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
     <div class="pool" id="pool"></div>
   </section>
 
-  <section class="legend" aria-label="骰子方向對照">
-    <span><b>角色骰方向</b></span>
-    <span><i class="dir">上</i>立起</span>
-    <span><i class="dir">下</i>倒立</span>
-    <span><i class="dir">前</i>仰躺</span>
-    <span><i class="dir">後</i>俯臥</span>
-    <span><i class="dir">左</i><i class="dir">右</i>側躺</span>
-  </section>
+  <section class="legend" id="legend" aria-label="骰子方向對照"></section>
 
   <p class="foot">非官方整理，招式名稱用日文原名。資料來源：競技玩具研究所、空中研究所、Bandai 官方網站、PLAKORO 資料站。招式資料更新至 2026/09/27（七夕青鳥、快龍、甲賀忍蛙、小鍛匠、勾魂眼、波士可多拉、烈空坐、吉利蛋為 2026/12/05），HP 與弱點更新至 2026/12/04；耿鬼與巨金怪的 HP 尚未確認，暫以 120 計。進化套組（噴火龍 02、妙蛙花 01、水箭龜 03）資料取自 PLAKORO 資料站 2026/12/16 至 12/17，這些角色另立為「（進化）」角色；進化後的角色平時隱藏，按「進化成…」才會出現，也可按「退回進化前」，進化會沿用已受的傷害。火恐龍與卡咪龜 HP 150，噴火龍、妙蛙花、水箭龜 HP 180；火恐龍、噴火龍、卡咪龜的 HP 與弱點尚未全部確認，暫以水、水、雷計，卡咪龜水流尾的能量骰格數是估算的。中文招式名多數依台灣官方招式名整理，標示「暫譯」的是自行翻譯，尚未對照官方。</p>
 </div>
@@ -508,10 +572,12 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
   var CH = {};
   CHARS.forEach(function (c) { CH[c.k] = c; });
 
+  var pickerOpen = false;
   var KEY = 'plakoro-helper-v1';
   var S = { ch: 'pika', picks: {}, hp: {}, last: {}, flt: 'all', promo: true, rev: {} };
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!saved) pickerOpen = true;
     if (saved && typeof saved === 'object') {
       if (saved.rev && typeof saved.rev === 'object') S.rev = saved.rev;
       if (saved.ch && CH[saved.ch] && (!CH[saved.ch].hid || S.rev[saved.ch])) S.ch = saved.ch;
@@ -605,13 +671,23 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
     var lastHTML = (typeof last === 'number' && picks.indexOf(last) >= 0)
       ? '上回合使用：<b>' + (c.m[last].zh || c.m[last].n) + '</b><button type="button" class="btn" data-act="clearlast">清除</button>'
       : '還沒有使用紀錄。按「使用這招」後，下回合不能再選同一招。';
-    document.getElementById('mat').innerHTML =
-      '<div class="head"><div class="who"><div class="big">' + c.tw + ' <span style="font-size:.9rem;font-weight:500;color:var(--muted)">' + c.jp + '</span></div>' +
-      '<div class="meta"><span>屬性 <span class="en" data-t="' + c.t + '">' + c.t + '</span></span>' + weak + '<span>' + c.src + '</span></div></div>' +
-      '<div class="hp"><span class="lbl">HP</span><button type="button" class="btn sq" data-act="hp" data-d="-10" aria-label="HP 減 10">−10</button>' +
+    var tb = '<div class="tb1"><button type="button" class="whobtn" data-act="openpick" data-t="' + c.t + '" aria-haspopup="dialog"><span class="nm2">' + c.tw + '</span><span aria-hidden="true">▾</span></button>' +
+      '<div class="hp"><button type="button" class="btn sq" data-act="hp" data-d="-10" aria-label="HP 減 10">−10</button>' +
       '<input id="hpin" type="number" inputmode="numeric" value="' + hpOf(c) + '" aria-label="目前 HP">' +
-      '<button type="button" class="btn sq" data-act="hp" data-d="10" aria-label="HP 加 10">+10</button>' +
-      '<button type="button" class="btn" data-act="hpreset">回到 ' + (c.hp == null ? 120 : c.hp) + '</button></div></div>' +
+      '<button type="button" class="btn sq" data-act="hp" data-d="10" aria-label="HP 加 10">+10</button></div></div><div class="tb2">';
+    for (var q = 0; q < 4; q++) {
+      if (q < picks.length) {
+        var pm = c.m[picks[q]], nm = pm.zh || pm.n;
+        tb += '<button type="button" class="sl' + (S.last[c.k] === picks[q] ? ' used' : '') + '" data-act="pick" data-i="' + picks[q] + '" data-t="' + pm.t + '" aria-label="撤下 ' + nm + '"><span class="t">' + nm + '</span><span class="x" aria-hidden="true">×</span></button>';
+      } else tb += '<span class="sl none">空</span>';
+    }
+    document.getElementById('topbar').innerHTML = tb + '</div>';
+    document.getElementById('sheet').className = 'sheet' + (pickerOpen ? ' open' : '');
+    document.documentElement.className = pickerOpen ? 'lock' : '';
+
+    document.getElementById('mat').innerHTML =
+      '<div class="meta"><span>屬性 <span class="en" data-t="' + c.t + '">' + c.t + '</span></span>' + weak + '<span>' + c.src + '</span>' +
+      '<button type="button" class="btn sm" data-act="hpreset">HP 回到 ' + (c.hp == null ? 120 : c.hp) + '</button></div>' +
       '<div class="bar"><span>場上招式 <span class="count">' + picks.length + ' / 4</span></span>' +
       '<span class="bar">' + (c.evo ? '<button type="button" class="btn prim" data-act="evolve">進化成 ' + CH[c.evo].tw + '</button>' : '') +
       (c.hid ? '<button type="button" class="btn" data-act="devolve">退回進化前</button>' : '') +
@@ -641,7 +717,9 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
     var b = e.target.closest('[data-act]');
     if (!b) return;
     var c = CH[S.ch], picks = S.picks[c.k], act = b.getAttribute('data-act'), i = +b.getAttribute('data-i');
-    if (act === 'char') { S.ch = b.getAttribute('data-k'); msg = ''; CHARS.forEach(function (b) {
+    if (act === 'openpick') { pickerOpen = true; render(); return; }
+    if (act === 'closepick') { pickerOpen = false; render(); return; }
+    if (act === 'char') { pickerOpen = false; S.ch = b.getAttribute('data-k'); msg = ''; CHARS.forEach(function (b) {
         if (!b.evo || b.hid) return;
         var inChain = false, n = b.evo;
         while (n && CH[n]) { if (n === S.ch) inChain = true; n = CH[n].evo; }
@@ -681,13 +759,19 @@ button.mv[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 
     else if (act === 'flt') S.flt = b.getAttribute('data-v');
     else if (act === 'promo') S.promo = !S.promo;
     save(); render();
+    if (act === 'char') document.getElementById('mat').scrollIntoView();
   });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pickerOpen) { pickerOpen = false; render(); } });
   document.addEventListener('change', function (e) {
     if (e.target.id !== 'hpin') return;
     var v = parseInt(e.target.value, 10);
     S.hp[S.ch] = isNaN(v) ? hpOf(CH[S.ch]) : Math.max(0, v);
     save(); render();
   });
+  document.getElementById('legend').innerHTML = '<span><b>角色骰方向</b></span><div class="grid">' +
+    [['上', '立起'], ['下', '倒立'], ['前', '仰躺'], ['後', '俯臥']].map(function (x) {
+      return '<span><i class="dir" role="img" aria-label="' + x[0] + '"><img src="' + DIRIMG[x[0]] + '" alt="' + x[0] + '"></i>' + x[1] + '</span>';
+    }).join('') + '<span><i class="dir"><img src="' + DIRIMG['左'] + '" alt="左"></i><i class="dir"><img src="' + DIRIMG['右'] + '" alt="右"></i>側躺</span></div>';
   render();
 })();
 </script>
