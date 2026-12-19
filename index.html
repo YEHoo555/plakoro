@@ -269,6 +269,36 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
 .rp .stat { color: var(--warn); font-size: .88rem; min-height: 1.3em; }
 .btn.big { min-height: 48px; }
 #rsheet { z-index: 60; }
+
+.phase { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--line); font-size: .9rem; }
+.phase b { font-weight: 900; }
+.badge { display: inline-block; border-radius: 99px; padding: 1px 10px; font-size: .78rem; font-weight: 700; background: var(--surface2); border: 1px solid var(--line); }
+.badge.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.refmoves { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.refctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.btn:disabled { opacity: .45; }
+@media (orientation: landscape) and (max-height: 520px) {
+  body { padding-block: 8px 20px; font-size: 14px; }
+  .wrap { gap: 12px; }
+  h1 { font-size: 1.15rem; }
+  .sub { display: none; }
+  .topbar { flex-direction: row; align-items: center; gap: 10px; padding: 4px 0 6px; }
+  .tb1 { flex: none; gap: 10px; }
+  .tb2 { flex: 1; min-width: 0; }
+  .mat { padding: 10px; gap: 8px; }
+  .mv { padding: 8px 10px; gap: 5px; }
+  .mv .dmg { font-size: 1.25rem; }
+  .mv .efs { font-size: .82rem; gap: 3px; }
+  .dir { width: 26px; height: 26px; }
+  .dir.in { width: 22px; height: 22px; }
+  .en { width: 20px; height: 20px; font-size: .7rem; }
+  .slots, .refmoves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pool { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sheet .panel { max-height: 94%; }
+  .sheet { align-items: center; }
+  .sheet .panel { border-radius: 18px; }
+}
+@media (min-width: 640px) { .refmoves { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: no-preference) { .mv, .ch, .btn { transition: border-color .12s, background-color .12s; } }
 </style>
 </head>
@@ -693,16 +723,17 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       '<span class="dmg">' + (m.d == null ? '—' : m.d) + '<small>傷害</small></span></span>' +
       '<span class="cost" aria-label="能量需求">' + cost + '</span>' +
       '<span class="efs">' + efs + '</span>';
+    if (mode === 'view') return '<article class="mv">' + inner + '</article>';
     if (mode === 'pool') {
       var on = picks.indexOf(i) >= 0, od = oppData();
-      var blocked = !on && !!od && od.picks.some(function (p) { return p.n === m.n; });
-      return '<button type="button" class="mv" data-act="pick" data-i="' + i + '" aria-pressed="' + on + '"' + (blocked ? ' disabled' : '') + '>' + inner +
-        '<span class="lockbadge" style="color:var(--muted)">' + (blocked ? '對手已選，無法選' : on ? '已上場，點一下移除' : '點一下放上場') + '</span></button>';
+      var blocked = !on && !!od && od.picks.some(function (p) { return p.n === m.n; }), pl = picksLocked();
+      return '<button type="button" class="mv" data-act="pick" data-i="' + i + '" aria-pressed="' + on + '"' + (blocked || pl ? ' disabled' : '') + '>' + inner +
+        '<span class="lockbadge" style="color:var(--muted)">' + (pl ? (on ? '已上場（已鎖定）' : '已鎖定') : blocked ? '對手已選，無法選' : on ? '已上場，點一下移除' : '點一下放上場') + '</span></button>';
     }
     return '<article class="mv' + (locked ? ' locked' : '') + '">' + inner +
       (locked ? '<span class="lockbadge">上回合用過，本回合不能選</span>' : '') +
       '<span class="acts"><button type="button" class="btn prim" data-act="use" data-i="' + i + '"' + (locked ? ' disabled' : '') + '>使用這招</button>' +
-      '<button type="button" class="btn" data-act="pick" data-i="' + i + '">移除</button></span></article>';
+      '<button type="button" class="btn" data-act="pick" data-i="' + i + '"' + (picksLocked() ? ' disabled' : '') + '>移除</button></span></article>';
   }
 
   function visible(m) {
@@ -713,13 +744,14 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   }
 
   function render() {
-    var c = CH[S.ch], picks = S.picks[c.k];
+    RV = null;
+    var c = CH[S.ch], picks = S.picks[c.k], lk = picksLocked();
     document.getElementById('chars').innerHTML = CHARS.filter(function (x) { return !x.hid; }).map(function (x0) {
       var x = x0, nx = x0.evo;
       while (nx && S.rev[nx] && CH[nx]) { x = CH[nx]; nx = x.evo; }
-      var od = oppData(), blocked = !!od && x.k !== S.ch && rootOf(x.k) === rootOf(od.ch);
-      return '<button type="button" class="ch" data-act="char" data-k="' + x.k + '" data-t="' + x.t + '" aria-pressed="' + (x.k === S.ch) + '"' + (blocked ? ' disabled' : '') + '>' +
-        '<span class="nm"><i></i>' + x.tw + '</span><span class="jp">' + (blocked ? '對手已選' : x.jp) + '</span></button>';
+      var od = oppData(), blocked = !!od && x.k !== S.ch && rootOf(x.k) === rootOf(od.ch), cl = charLocked(x);
+      return '<button type="button" class="ch" data-act="char" data-k="' + x.k + '" data-t="' + x.t + '" aria-pressed="' + (x.k === S.ch) + '"' + (blocked || cl ? ' disabled' : '') + '>' +
+        '<span class="nm"><i></i>' + x.tw + '</span><span class="jp">' + (blocked ? '對手已選' : cl ? '已鎖定' : x.jp) + '</span></button>';
     }).join('');
 
     var weak = c.w ? '<span>弱點 <span class="en" data-t="' + c.w + '">' + c.w + '</span>，受到該屬性招式多 20 傷害</span>' : '<span>弱點資料尚未確認</span>';
@@ -740,20 +772,20 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     for (var q = 0; q < 4; q++) {
       if (q < picks.length) {
         var pm = c.m[picks[q]], nm = pm.zh || pm.n;
-        tb += '<button type="button" class="sl' + (S.last[c.k] === picks[q] ? ' used' : '') + '" data-act="pick" data-i="' + picks[q] + '" data-t="' + pm.t + '" aria-label="撤下 ' + nm + '"><span class="t">' + nm + '</span><span class="x" aria-hidden="true">×</span></button>';
+        tb += '<button type="button" class="sl' + (S.last[c.k] === picks[q] ? ' used' : '') + '" data-act="pick" data-i="' + picks[q] + '" data-t="' + pm.t + '" aria-label="撤下 ' + nm + '"' + (lk ? ' disabled' : '') + '><span class="t">' + nm + '</span><span class="x" aria-hidden="true">' + (lk ? '' : '×') + '</span></button>';
       } else tb += '<span class="sl none">空</span>';
     }
     document.getElementById('topbar').innerHTML = tb + '</div>';
     document.getElementById('sheet').className = 'sheet' + (pickerOpen ? ' open' : '');
     document.documentElement.className = pickerOpen ? 'lock' : '';
 
-    document.getElementById('mat').innerHTML = oppHTML() +
+    document.getElementById('mat').innerHTML = phaseHTML() + oppHTML() +
       '<div class="meta"><span>屬性 <span class="en" data-t="' + c.t + '">' + c.t + '</span></span>' + weak + '<span>' + c.src + '</span>' +
       '<button type="button" class="btn sm" data-act="hpreset">HP 回到 ' + (c.hp == null ? 120 : c.hp) + '</button></div>' +
       '<div class="bar"><span>場上招式 <span class="count">' + picks.length + ' / 4</span></span>' +
-      '<span class="bar">' + (c.evo ? '<button type="button" class="btn prim" data-act="evolve">進化成 ' + CH[c.evo].tw + '</button>' : '') +
-      (c.hid ? '<button type="button" class="btn" data-act="devolve">退回進化前</button>' : '') +
-      '<button type="button" class="btn" data-act="clearpicks"' + (picks.length ? '' : ' disabled') + '>全部撤下</button></span></div>' +
+      '<span class="bar">' + (c.evo ? '<button type="button" class="btn prim" data-act="evolve"' + (evoBlocked() ? ' disabled' : '') + '>進化成 ' + CH[c.evo].tw + '</button>' : '') +
+      (c.hid ? '<button type="button" class="btn" data-act="devolve"' + (devoBlocked() ? ' disabled' : '') + '>退回進化前</button>' : '') +
+      '<button type="button" class="btn" data-act="clearpicks"' + (picks.length && !lk ? '' : ' disabled') + '>全部撤下</button></span></div>' +
       '<div class="msg" role="status">' + msg + '</div>' +
       '<div class="slots">' + slots + '</div><div class="last">' + lastHTML + '</div>';
 
@@ -808,6 +840,11 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       }
       return;
     }
+    if (act === 'ready') { netSend({ t: 'ready', v: b.getAttribute('data-v') === '1' }); return; }
+    if (act === 'reset' || act === 'swap') { netSend({ t: act }); return; }
+    if ((act === 'pick' || act === 'clearpicks') && picksLocked()) { say('已鎖定，不能更改場上招式。'); return; }
+    if (act === 'devolve' && devoBlocked()) { say('預備或對戰中不能退回進化前。'); return; }
+    if (act === 'evolve' && evoBlocked()) { say('已預備，先取消預備才能進化。'); return; }
     if (act === 'openpick') { pickerOpen = true; render(); return; }
     if (act === 'closepick') { pickerOpen = false; render(); return; }
     if (act === 'char') { pickerOpen = false; S.ch = b.getAttribute('data-k'); msg = ''; CHARS.forEach(function (b) {
@@ -865,7 +902,19 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   function rootOf(k) { var pre = CHARS.filter(function (x) { return x.evo === k; })[0]; return pre ? rootOf(pre.k) : k; }
   function revealTo(k) { var pre = CHARS.filter(function (x) { return x.evo === k; })[0]; if (pre) { S.rev[k] = true; revealTo(pre.k); } }
   function mySlot() { return net.role === 'A' || net.role === 'B' ? net.role : null; }
-  function oppData() { var s = mySlot(); return s && room ? room.players[s === 'A' ? 'B' : 'A'] : null; }
+  var RV = null;
+  function viewRoom() { var s = mySlot(); if (!s || !room) return room; return net.host ? snapFor(s) : room; }
+  function oppData() { var s = mySlot(); if (!s || !room) return null; if (!RV) RV = viewRoom(); return RV.players[s === 'A' ? 'B' : 'A']; }
+  function myP() { var s = mySlot(); return s && room ? room.players[s] : null; }
+  function picksLocked() {
+    var p = myP(); if (!p) return false;
+    if (room.phase === 'setup') return !!p.ready;
+    return !!p.fixed && p.ch === S.ch;
+  }
+  function charLocked(x) {
+    var p = myP(); if (!p || !room) return false;
+    return (room.phase === 'play' || !!p.ready) && rootOf(x.k) !== rootOf(S.ch);
+  }
   function names(c) { return c.m.map(function (m) { return m.n; }); }
   function dataFor(c, picks, last, hp) {
     return { ch: c.k, tw: c.tw, t: c.t, w: c.w || '', hp: hp, max: c.hp == null ? 120 : c.hp,
@@ -909,14 +958,38 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     room.log.push({ s: s, a: a, b: b, by: by, t: Date.now() });
     if (room.log.length > 30) room.log.shift();
   }
+  function snapFor(role) {
+    var r = JSON.parse(JSON.stringify(room));
+    if (role === 'A' || role === 'B') {
+      var p = r.players[role === 'A' ? 'B' : 'A'];
+      if (p && r.phase !== 'play') { p.pn = p.picks.length; p.picks = []; p.last = null; p.hidden = true; }
+    }
+    return r;
+  }
   function broadcast() {
-    var snap = { t: 'state', room: room };
-    net.conns.forEach(function (e) { try { if (e.conn.open) e.conn.send(snap); } catch (x) {} });
+    net.conns.forEach(function (e) { try { if (e.conn.open) e.conn.send({ t: 'state', room: snapFor(e.role) }); } catch (x) {} });
     fromRoom(); render();
+  }
+  function resetPhase() {
+    room.phase = 'setup'; room.first = null;
+    ['A', 'B'].forEach(function (k) { if (room.players[k]) { room.players[k].ready = false; room.players[k].fixed = false; } });
+  }
+  function startBattle() {
+    room.phase = 'play'; room.first = Math.random() < 0.5 ? 'A' : 'B';
+    ['A', 'B'].forEach(function (k) { room.players[k].fixed = true; });
   }
   function hostRecv(e, m) {
     if (m.t === 'sync' && (e.role === 'A' || e.role === 'B')) hostSync(e.role, m.d);
     else if (m.t === 'hp') hostHp(m.s, m.v, e.role);
+    else if (m.t === 'ready' && (e.role === 'A' || e.role === 'B')) {
+      var p = room.players[e.role];
+      if (!p || room.phase !== 'setup') return;
+      if (m.v && p.picks.length === 4) p.ready = true; else if (!m.v) p.ready = false; else return;
+      if (room.players.A && room.players.B && room.players.A.ready && room.players.B.ready) startBattle();
+      broadcast();
+    }
+    else if (m.t === 'swap' && room.phase === 'play' && (e.role === 'ref' || room.refs === 0)) { room.first = room.first === 'A' ? 'B' : 'A'; broadcast(); }
+    else if (m.t === 'reset' && (e.role === 'ref' || room.refs === 0)) { resetPhase(); broadcast(); }
   }
   function hostSync(slot, d) {
     if (!d || !CH[d.ch] || !Array.isArray(d.picks)) return;
@@ -926,10 +999,20 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       var fb = CHARS.filter(function (x) { return !x.hid && rootOf(x.k) !== rootOf(o.ch); })[0];
       d = dataFor(fb, [], null, fb.hp == null ? 120 : fb.hp);
     }
+    var ready = cur ? !!cur.ready : false, fixed = cur ? !!cur.fixed : false;
+    if (cur && room.phase === 'setup' && cur.ready) { d.ch = cur.ch; d.picks = cur.picks; }
+    if (cur && room.phase === 'play') {
+      if (d.ch !== cur.ch) {
+        if (rootOf(d.ch) !== rootOf(cur.ch)) { broadcast(); return; }
+        fixed = false;
+      } else if (cur.fixed) d.picks = cur.picks;
+    }
     var taken = {}; if (o) o.picks.forEach(function (p) { taken[p.n] = 1; });
     d.picks = d.picks.filter(function (p) { return !taken[p.n]; }).slice(0, 4);
     if (d.last && !d.picks.some(function (p) { return p.n === d.last; })) d.last = null;
     d.hp = Math.max(0, Math.min(999, Math.round(+d.hp || 0)));
+    d.ready = ready;
+    d.fixed = room.phase === 'play' && (fixed || d.picks.length === 4);
     if (cur && cur.hp !== d.hp) pushLog(slot, cur.hp, d.hp, '選手');
     room.players[slot] = d; broadcast();
   }
@@ -962,7 +1045,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var i = net.conns.indexOf(e); if (i < 0) return;
     net.conns.splice(i, 1);
     if (e.role === 'ref') room.refs = Math.max(0, room.refs - 1);
-    else if (e.role) { room.seats[e.role] = false; room.players[e.role] = null; }
+    else if (e.role) { room.seats[e.role] = false; room.players[e.role] = null; resetPhase(); }
     broadcast();
   }
   function resetNet() {
@@ -983,7 +1066,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     p.on('open', function () {
       done = true;
       net.host = true; net.code = code; net.role = role === 'ref' ? 'ref' : 'A'; net.conns = [];
-      room = { code: code, players: { A: null, B: null }, seats: { A: role !== 'ref', B: false }, refs: role === 'ref' ? 1 : 0, log: [] };
+      room = { code: code, phase: 'setup', first: null, players: { A: null, B: null }, seats: { A: role !== 'ref', B: false }, refs: role === 'ref' ? 1 : 0, log: [] };
       netStatus = ''; roomOpen = true; render(); netSync();
     });
     p.on('connection', function (c) { if (room) hostConn(c); });
@@ -1021,10 +1104,24 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   }
 
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function evoBlocked() { var p = myP(); return !!p && room.phase === 'setup' && p.ready; }
+  function devoBlocked() { var p = myP(); return !!p && (room.phase === 'play' || p.ready); }
+  function phaseHTML() {
+    var s = mySlot(), p = myP(); if (!s || !room) return '';
+    var o = oppData(), os = s === 'A' ? 'B' : 'A';
+    if (!p) return '';
+    if (room.phase === 'setup') {
+      return '<div class="phase"><span><span class="badge">預備中</span> ' + (p.ready ? '你已預備' : '還沒預備') + ' ・ 對手' + (o && o.ready ? '已預備' : '未預備') + '<br><small class="foot">雙方預備好才會公開招式；與對手同名的招式會被自動拿掉。</small></span>' +
+        '<button type="button" class="btn ' + (p.ready ? '' : 'prim ') + 'big" data-act="ready" data-v="' + (p.ready ? 0 : 1) + '"' + (!p.ready && (S.picks[S.ch] || []).length !== 4 ? ' disabled' : '') + '>' + (p.ready ? '取消預備' : '預備開始') + '</button></div>';
+    }
+    return '<div class="phase"><span><span class="badge go">對戰中</span> 你是 <b>' + (room.first === s ? '先手' : '後手') + '</b>（先手：選手 ' + room.first + '）</span>' +
+      (room.refs === 0 ? '<button type="button" class="btn" data-act="reset">重新預備</button>' : '') + '</div>';
+  }
   function oppHTML() {
     var s = mySlot(); if (!s) return '';
     var o = oppData();
     if (!o) return '<div class="opp">對手 ' + (s === 'A' ? 'B' : 'A') + '：等待加入…</div>';
+    if (o.hidden) return '<div class="opp"><span>對手 ' + (s === 'A' ? 'B' : 'A') + '：<b>' + esc(o.tw) + '</b> ・ HP <b>' + o.hp + '</b> ・ 招式 ' + (o.ready ? '已選好（預備完成）' : '選擇中') + '，開始前不公開</span></div>';
     return '<div class="opp"><span>對手 ' + (s === 'A' ? 'B' : 'A') + '：<b>' + esc(o.tw) + '</b> ・ HP <b>' + o.hp + '</b> ・ 場上 ' + o.picks.length + ' / 4</span>' +
       '<span class="on">' + o.picks.map(function (p) { return '<span class="pill" data-t="' + esc(p.t) + '">' + esc(p.zh) + (o.last === p.n ? '（用過）' : '') + '</span>'; }).join('') + '</span></div>';
   }
@@ -1046,11 +1143,20 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     h += '<div class="hpbtns">' + [-50, -30, -20, -10, 10, 30].map(function (d) { return '<button type="button" class="btn" data-act="rhp" data-s="' + s + '" data-d="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</button>'; }).join('') + '</div>';
     h += '<div class="dmgrow"><input id="rdm-' + s + '" type="number" inputmode="numeric" placeholder="傷害" aria-label="選手 ' + s + ' 受到的傷害"><label><input type="checkbox" id="rwk-' + s + '">弱點 +20</label><button type="button" class="btn prim big" data-act="rdmg" data-s="' + s + '">扣血</button></div>';
     h += '<div class="setrow"><label for="rhpin-' + s + '">直接設定 HP</label><input id="rhpin-' + s + '" type="number" inputmode="numeric" value="' + p.hp + '"></div>';
-    h += '<div class="fieldlist">' + (p.picks.length ? p.picks.map(function (m) { return '<span class="pill' + (p.last === m.n ? ' used' : '') + '" data-t="' + esc(m.t) + '">' + esc(m.zh) + (p.last === m.n ? '（用過）' : '') + '</span>'; }).join('') : '<span class="foot">場上還沒有招式</span>') + '</div></article>';
+    var pc = CH[p.ch];
+    h += '<div class="refmoves">' + (p.picks.length && pc ? p.picks.map(function (m) {
+      var idx = names(pc).indexOf(m.n);
+      return idx < 0 ? '' : moveHTML(pc, pc.m[idx], idx, 'view').replace('<article class="mv">', '<article class="mv' + (p.last === m.n ? ' locked' : '') + '">').replace('</article>', (p.last === m.n ? '<span class="lockbadge">上回合用過</span>' : '') + '</article>');
+    }).join('') : '<span class="foot">場上還沒有招式</span>') + '</div></article>';
     return h;
   }
   function refHTML() {
     var h = '<div class="refbar"><span><b>裁判</b> ・ 房間 <b>' + esc(net.code) + '</b></span><button type="button" class="btn" data-act="openroom">QR／房間</button></div>';
+    var pa = room && room.players.A, pb = room && room.players.B;
+    h += '<section class="pcard"><div class="refctl"><span class="badge ' + (room && room.phase === 'play' ? 'go' : '') + '">' + (room && room.phase === 'play' ? '對戰中' : '預備中') + '</span>' +
+      '<span>選手 A ' + (pa && pa.ready ? '已預備' : '未預備') + ' ・ 選手 B ' + (pb && pb.ready ? '已預備' : '未預備') + '</span>' +
+      (room && room.phase === 'play' ? '<span>先手：<b>選手 ' + room.first + '</b></span><button type="button" class="btn" data-act="swap">交換先後手</button>' : '') +
+      '<button type="button" class="btn" data-act="reset">回到預備</button></div></section>';
     h += refCard('A') + refCard('B');
     var lg = room ? room.log.slice(-10).reverse() : [];
     h += '<section class="pcard"><h3>血量紀錄</h3>' + (lg.length ? '<ul class="log">' + lg.map(function (x) {
