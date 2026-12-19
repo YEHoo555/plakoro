@@ -223,16 +223,72 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .slots { grid-template-columns: 1fr; }
   .empty { min-height: 64px; }
 }
+
+/* room / referee */
+.hdr { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+#roombtn { flex: none; min-height: 40px; }
+#roombtn[data-on="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.ch:disabled { opacity: .45; cursor: not-allowed; }
+button.mv:disabled { opacity: .5; cursor: not-allowed; }
+.opp { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: .88rem; }
+.opp b { font-weight: 900; }
+.opp .on { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.opp .pill { border: 1px solid var(--line); border-left: 4px solid var(--tc, var(--line)); border-radius: 6px; padding: 0 6px; font-size: .78rem; font-weight: 700; }
+#refview { display: none; flex-direction: column; gap: 12px; }
+body.isref #refview { display: flex; }
+body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, body.isref #h1sub { display: none; }
+.refbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--bg); padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pcard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.pcard h3 { margin: 0; font-size: 1.05rem; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pcard .hpbig { font-family: var(--font-num); font-weight: 700; font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.pcard .hpbig small { font-size: .9rem; color: var(--muted); font-weight: 500; }
+.meter { height: 8px; border-radius: 99px; background: var(--surface2); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--t-grass); }
+.meter i.mid { background: var(--t-elec); } .meter i.low { background: var(--t-fire); }
+.hpbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; }
+.hpbtns .btn { min-height: 44px; font-family: var(--font-num); font-size: 1rem; }
+.dmgrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dmgrow input[type="number"], .setrow input { width: 6.5ch; min-width: 84px; height: 44px; text-align: center; font-family: var(--font-num); font-weight: 700; font-size: 1.15rem; background: var(--surface2); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; }
+.dmgrow label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: .88rem; }
+.dmgrow input[type="checkbox"] { width: 20px; height: 20px; }
+.setrow { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); }
+.fieldlist { display: flex; flex-wrap: wrap; gap: 6px; }
+.fieldlist .pill { border: 1px solid var(--line); border-left: 5px solid var(--tc, var(--line)); border-radius: 8px; padding: 4px 8px; font-size: .84rem; font-weight: 700; }
+.fieldlist .pill.used { border-bottom: 3px solid var(--warn); }
+.log { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: .84rem; color: var(--muted); }
+.log b { color: var(--fg); font-family: var(--font-num); }
+.rp { display: flex; flex-direction: column; gap: 12px; }
+.rp h3 { margin: 0; font-size: .95rem; }
+.rp .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rp input[type="text"] { flex: 1 1 120px; min-width: 0; height: 44px; padding: 0 12px; font-size: 1.05rem; letter-spacing: .15em; text-transform: uppercase; background: var(--surface2); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; }
+.rp input.link { letter-spacing: 0; text-transform: none; font-size: .8rem; }
+.rp .code { font-family: var(--font-num); font-weight: 700; font-size: 2rem; letter-spacing: .18em; }
+.qr { background: #fff; border-radius: 12px; padding: 10px; width: min(220px, 70vw); align-self: center; }
+.qr svg { display: block; width: 100%; height: auto; }
+.rp .seat { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: .88rem; }
+.rp .stat { color: var(--warn); font-size: .88rem; min-height: 1.3em; }
+.btn.big { min-height: 48px; }
+#rsheet { z-index: 60; }
 @media (prefers-reduced-motion: no-preference) { .mv, .ch, .btn { transition: border-color .12s, background-color .12s; } }
 </style>
 </head>
 <body>
 
 <div class="wrap">
-  <header>
-    <h1>PLAKORO 配招台</h1>
-    <p class="sub">選角色，從招式卡中挑 4 張擺上場。</p>
+  <header class="hdr">
+    <div><h1>PLAKORO 配招台</h1><p class="sub" id="h1sub">選角色，從招式卡中挑 4 張擺上場。</p></div>
+    <button type="button" class="btn" id="roombtn" data-act="openroom" data-on="false">對戰房間</button>
   </header>
+
+  <section id="refview" aria-label="裁判"></section>
+
+  <div class="sheet" id="rsheet" role="dialog" aria-modal="true" aria-label="對戰房間">
+    <button type="button" class="bd" data-act="closeroom" aria-label="關閉"></button>
+    <div class="panel">
+      <div class="ph"><h2>對戰房間</h2><button type="button" class="btn" data-act="closeroom">關閉</button></div>
+      <div class="rp" id="rpanel"></div>
+    </div>
+  </div>
 
   <div class="topbar" id="topbar"></div>
 
@@ -246,7 +302,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
   <section class="mat" id="mat" aria-label="場上"></section>
 
-  <section aria-labelledby="h-pool">
+  <section id="poolsec" aria-labelledby="h-pool">
     <h2 id="h-pool">可選招式</h2>
     <div class="filters" id="filters"></div>
     <div class="pool" id="pool"></div>
@@ -257,6 +313,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   <p class="foot">非官方整理，招式名稱用日文原名。資料來源：競技玩具研究所、空中研究所、Bandai 官方網站、PLAKORO 資料站。招式資料更新至 2026/09/27（七夕青鳥、快龍、甲賀忍蛙、小鍛匠、勾魂眼、波士可多拉、烈空坐、吉利蛋為 2026/12/05），HP 與弱點更新至 2026/12/04；耿鬼與巨金怪的 HP 尚未確認，暫以 120 計。進化套組（噴火龍 02、妙蛙花 01、水箭龜 03）資料取自 PLAKORO 資料站 2026/12/16 至 12/17，這些角色另立為「（進化）」角色；進化後的角色平時隱藏，按「進化成…」才會出現，也可按「退回進化前」，進化會沿用已受的傷害。火恐龍與卡咪龜 HP 150，噴火龍、妙蛙花、水箭龜 HP 180；火恐龍、噴火龍、卡咪龜的 HP 與弱點尚未全部確認，暫以水、水、雷計，卡咪龜水流尾的能量骰格數是估算的。中文招式名多數依台灣官方招式名整理，標示「暫譯」的是自行翻譯，尚未對照官方。</p>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 (function () {
   var FX = {
@@ -572,7 +630,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   var CH = {};
   CHARS.forEach(function (c) { CH[c.k] = c; });
 
-  var pickerOpen = false;
+  var pickerOpen = false, roomOpen = false, pendingCode = null, netStatus = '', applying = false;
+  var net = { peer: null, conn: null, host: false, role: null, code: null, conns: [] };
+  var room = null;
   var KEY = 'plakoro-helper-v1';
   var S = { ch: 'pika', picks: {}, hp: {}, last: {}, flt: 'all', promo: true, rev: {} };
   try {
@@ -596,7 +656,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     }).slice(0, 4);
   });
   var msg = '', msgTimer = null;
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (!applying) netSync(); }
   function say(t) {
     msg = t; render();
     clearTimeout(msgTimer);
@@ -634,9 +694,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       '<span class="cost" aria-label="能量需求">' + cost + '</span>' +
       '<span class="efs">' + efs + '</span>';
     if (mode === 'pool') {
-      var on = picks.indexOf(i) >= 0;
-      return '<button type="button" class="mv" data-act="pick" data-i="' + i + '" aria-pressed="' + on + '">' + inner +
-        '<span class="lockbadge" style="color:var(--muted)">' + (on ? '已上場，點一下移除' : '點一下放上場') + '</span></button>';
+      var on = picks.indexOf(i) >= 0, od = oppData();
+      var blocked = !on && !!od && od.picks.some(function (p) { return p.n === m.n; });
+      return '<button type="button" class="mv" data-act="pick" data-i="' + i + '" aria-pressed="' + on + '"' + (blocked ? ' disabled' : '') + '>' + inner +
+        '<span class="lockbadge" style="color:var(--muted)">' + (blocked ? '對手已選，無法選' : on ? '已上場，點一下移除' : '點一下放上場') + '</span></button>';
     }
     return '<article class="mv' + (locked ? ' locked' : '') + '">' + inner +
       (locked ? '<span class="lockbadge">上回合用過，本回合不能選</span>' : '') +
@@ -656,8 +717,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     document.getElementById('chars').innerHTML = CHARS.filter(function (x) { return !x.hid; }).map(function (x0) {
       var x = x0, nx = x0.evo;
       while (nx && S.rev[nx] && CH[nx]) { x = CH[nx]; nx = x.evo; }
-      return '<button type="button" class="ch" data-act="char" data-k="' + x.k + '" data-t="' + x.t + '" aria-pressed="' + (x.k === S.ch) + '">' +
-        '<span class="nm"><i></i>' + x.tw + '</span><span class="jp">' + x.jp + '</span></button>';
+      var od = oppData(), blocked = !!od && x.k !== S.ch && rootOf(x.k) === rootOf(od.ch);
+      return '<button type="button" class="ch" data-act="char" data-k="' + x.k + '" data-t="' + x.t + '" aria-pressed="' + (x.k === S.ch) + '"' + (blocked ? ' disabled' : '') + '>' +
+        '<span class="nm"><i></i>' + x.tw + '</span><span class="jp">' + (blocked ? '對手已選' : x.jp) + '</span></button>';
     }).join('');
 
     var weak = c.w ? '<span>弱點 <span class="en" data-t="' + c.w + '">' + c.w + '</span>，受到該屬性招式多 20 傷害</span>' : '<span>弱點資料尚未確認</span>';
@@ -685,7 +747,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     document.getElementById('sheet').className = 'sheet' + (pickerOpen ? ' open' : '');
     document.documentElement.className = pickerOpen ? 'lock' : '';
 
-    document.getElementById('mat').innerHTML =
+    document.getElementById('mat').innerHTML = oppHTML() +
       '<div class="meta"><span>屬性 <span class="en" data-t="' + c.t + '">' + c.t + '</span></span>' + weak + '<span>' + c.src + '</span>' +
       '<button type="button" class="btn sm" data-act="hpreset">HP 回到 ' + (c.hp == null ? 120 : c.hp) + '</button></div>' +
       '<div class="bar"><span>場上招式 <span class="count">' + picks.length + ' / 4</span></span>' +
@@ -711,12 +773,41 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     c.m.forEach(function (m, i) { if (visible(m)) out += moveHTML(c, m, i, 'pool'); });
     if (!out) out = '<p class="foot">招式卡資料還沒收錄。</p>';
     document.getElementById('pool').innerHTML = out;
+    roomUI();
   }
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]');
     if (!b) return;
     var c = CH[S.ch], picks = S.picks[c.k], act = b.getAttribute('data-act'), i = +b.getAttribute('data-i');
+    if (act === 'openroom') { roomOpen = true; render(); return; }
+    if (act === 'closeroom') { roomOpen = false; render(); return; }
+    if (act === 'mkroom') { createRoom(b.getAttribute('data-r')); return; }
+    if (act === 'joinroom') {
+      var jc = (pendingCode || (document.getElementById('rcode') || {}).value || '').trim().toUpperCase();
+      if (!jc) { netStatus = '請輸入房間代碼。'; render(); return; }
+      joinRoom(jc, b.getAttribute('data-r')); return;
+    }
+    if (act === 'cancelpend') { pendingCode = null; render(); return; }
+    if (act === 'leaveroom') { leaveRoom(''); return; }
+    if (act === 'copylink') {
+      var lk = roomLink();
+      try { navigator.clipboard.writeText(lk).then(function () { netStatus = '已複製連結。'; render(); }, function () { var li = document.getElementById('rlink'); if (li) { li.focus(); li.select(); } }); }
+      catch (er) { var li2 = document.getElementById('rlink'); if (li2) { li2.focus(); li2.select(); } }
+      return;
+    }
+    if (act === 'rhp' || act === 'rdmg') {
+      var rs = b.getAttribute('data-s'), rp = room && room.players[rs];
+      if (!rp) return;
+      if (act === 'rhp') netSend({ t: 'hp', s: rs, v: rp.hp + (+b.getAttribute('data-d')) });
+      else {
+        var di = document.getElementById('rdm-' + rs), wk = document.getElementById('rwk-' + rs), dv = parseInt(di.value, 10) || 0;
+        if (dv > 0 && wk.checked) dv += 20;
+        if (dv > 0) netSend({ t: 'hp', s: rs, v: rp.hp - dv });
+        di.value = ''; wk.checked = false;
+      }
+      return;
+    }
     if (act === 'openpick') { pickerOpen = true; render(); return; }
     if (act === 'closepick') { pickerOpen = false; render(); return; }
     if (act === 'char') { pickerOpen = false; S.ch = b.getAttribute('data-k'); msg = ''; CHARS.forEach(function (b) {
@@ -761,13 +852,257 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     save(); render();
     if (act === 'char') document.getElementById('mat').scrollIntoView();
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pickerOpen) { pickerOpen = false; render(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && (pickerOpen || roomOpen)) { pickerOpen = false; roomOpen = false; render(); } });
   document.addEventListener('change', function (e) {
+    if (/^rhpin-[AB]$/.test(e.target.id)) { netSend({ t: 'hp', s: e.target.id.slice(6), v: e.target.value }); return; }
     if (e.target.id !== 'hpin') return;
     var v = parseInt(e.target.value, 10);
     S.hp[S.ch] = isNaN(v) ? hpOf(CH[S.ch]) : Math.max(0, v);
     save(); render();
   });
+
+  /* ---- 對戰房間：PeerJS 點對點，房主當中繼站 ---- */
+  function rootOf(k) { var pre = CHARS.filter(function (x) { return x.evo === k; })[0]; return pre ? rootOf(pre.k) : k; }
+  function revealTo(k) { var pre = CHARS.filter(function (x) { return x.evo === k; })[0]; if (pre) { S.rev[k] = true; revealTo(pre.k); } }
+  function mySlot() { return net.role === 'A' || net.role === 'B' ? net.role : null; }
+  function oppData() { var s = mySlot(); return s && room ? room.players[s === 'A' ? 'B' : 'A'] : null; }
+  function names(c) { return c.m.map(function (m) { return m.n; }); }
+  function dataFor(c, picks, last, hp) {
+    return { ch: c.k, tw: c.tw, t: c.t, w: c.w || '', hp: hp, max: c.hp == null ? 120 : c.hp,
+      picks: picks.map(function (i) { var m = c.m[i]; return { n: m.n, zh: m.zh || m.n, t: m.t }; }),
+      last: (typeof last === 'number' && picks.indexOf(last) >= 0) ? c.m[last].n : null };
+  }
+  function myData() { var c = CH[S.ch]; return dataFor(c, S.picks[c.k] || [], S.last[c.k], hpOf(c)); }
+  function sig(d) { return JSON.stringify([d.ch, d.hp, d.picks.map(function (p) { return p.n; }), d.last]); }
+  function applySlot(d) {
+    var c = CH[d.ch]; if (!c) return;
+    revealTo(d.ch); S.ch = d.ch;
+    var nm = names(c);
+    S.picks[c.k] = d.picks.map(function (p) { return nm.indexOf(p.n); }).filter(function (i) { return i >= 0; });
+    S.hp[c.k] = d.hp;
+    var li = d.last ? nm.indexOf(d.last) : -1;
+    if (li >= 0) S.last[c.k] = li; else delete S.last[c.k];
+    applying = true; save(); applying = false; render();
+  }
+  var sendT = null, lastSent = 0;
+  function netSync() {
+    if (!mySlot()) return;
+    clearTimeout(sendT);
+    sendT = setTimeout(function () {
+      lastSent = Date.now(); netSend({ t: 'sync', d: myData() });
+      setTimeout(fromRoom, 500);
+    }, 40);
+  }
+  function fromRoom() {
+    var s = mySlot(); if (!s || !room || !room.players[s]) return;
+    if (Date.now() - lastSent < 450) return;
+    if (sig(room.players[s]) !== sig(myData())) applySlot(room.players[s]);
+  }
+  function netSend(m) {
+    if (net.host) hostRecv({ role: net.role }, m);
+    else if (net.conn && net.conn.open) net.conn.send(m);
+  }
+  function genCode() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = ''; for (var i = 0; i < 5; i++) r += a.charAt(Math.floor(Math.random() * a.length)); return r; }
+  function roomLink() { return location.href.split('#')[0] + '#room=' + net.code; }
+
+  function pushLog(s, a, b, by) {
+    room.log.push({ s: s, a: a, b: b, by: by, t: Date.now() });
+    if (room.log.length > 30) room.log.shift();
+  }
+  function broadcast() {
+    var snap = { t: 'state', room: room };
+    net.conns.forEach(function (e) { try { if (e.conn.open) e.conn.send(snap); } catch (x) {} });
+    fromRoom(); render();
+  }
+  function hostRecv(e, m) {
+    if (m.t === 'sync' && (e.role === 'A' || e.role === 'B')) hostSync(e.role, m.d);
+    else if (m.t === 'hp') hostHp(m.s, m.v, e.role);
+  }
+  function hostSync(slot, d) {
+    if (!d || !CH[d.ch] || !Array.isArray(d.picks)) return;
+    var o = room.players[slot === 'A' ? 'B' : 'A'], cur = room.players[slot];
+    if (o && rootOf(d.ch) === rootOf(o.ch)) {
+      if (cur) { broadcast(); return; }
+      var fb = CHARS.filter(function (x) { return !x.hid && rootOf(x.k) !== rootOf(o.ch); })[0];
+      d = dataFor(fb, [], null, fb.hp == null ? 120 : fb.hp);
+    }
+    var taken = {}; if (o) o.picks.forEach(function (p) { taken[p.n] = 1; });
+    d.picks = d.picks.filter(function (p) { return !taken[p.n]; }).slice(0, 4);
+    if (d.last && !d.picks.some(function (p) { return p.n === d.last; })) d.last = null;
+    d.hp = Math.max(0, Math.min(999, Math.round(+d.hp || 0)));
+    if (cur && cur.hp !== d.hp) pushLog(slot, cur.hp, d.hp, '選手');
+    room.players[slot] = d; broadcast();
+  }
+  function hostHp(s, v, by) {
+    var p = room.players[s]; if (!p || (by !== 'ref' && by !== s)) return;
+    v = Math.max(0, Math.min(999, Math.round(+v || 0)));
+    if (v === p.hp) return;
+    pushLog(s, p.hp, v, by === 'ref' ? '裁判' : '選手');
+    p.hp = v; broadcast();
+  }
+  function hostConn(conn) {
+    var e = { conn: conn, role: null };
+    conn.on('data', function (m) {
+      if (m && m.t === 'hello' && !e.role) {
+        if (m.role === 'ref') { e.role = 'ref'; room.refs++; }
+        else {
+          var s = !room.seats.A ? 'A' : !room.seats.B ? 'B' : null;
+          if (!s) { conn.send({ t: 'full' }); setTimeout(function () { try { conn.close(); } catch (x) {} }, 300); return; }
+          room.seats[s] = true; e.role = s;
+        }
+        net.conns.push(e);
+        conn.send({ t: 'welcome', role: e.role, code: room.code });
+        broadcast();
+      } else if (e.role && m) hostRecv(e, m);
+    });
+    conn.on('close', function () { dropConn(e); });
+    conn.on('error', function () { dropConn(e); });
+  }
+  function dropConn(e) {
+    var i = net.conns.indexOf(e); if (i < 0) return;
+    net.conns.splice(i, 1);
+    if (e.role === 'ref') room.refs = Math.max(0, room.refs - 1);
+    else if (e.role) { room.seats[e.role] = false; room.players[e.role] = null; }
+    broadcast();
+  }
+  function resetNet() {
+    try { if (net.conn) net.conn.close(); } catch (x) {}
+    try { net.conns.forEach(function (e) { e.conn.close(); }); } catch (x) {}
+    try { if (net.peer) net.peer.destroy(); } catch (x) {}
+    net = { peer: null, conn: null, host: false, role: null, code: null, conns: [] };
+    room = null;
+  }
+  function leaveRoom(text) { resetNet(); netStatus = text || ''; if (text) roomOpen = true; render(); }
+  function createRoom(role, tries) {
+    if (typeof Peer !== 'function') { netStatus = '連線元件沒有載入，請確認網路後重新整理。'; render(); return; }
+    resetNet(); pendingCode = null; netStatus = '建立房間中…'; render();
+    var code = genCode(), p;
+    try { p = new Peer('plakoro-' + code); } catch (x) { netStatus = '無法建立房間。'; render(); return; }
+    net.peer = p;
+    var done = false;
+    p.on('open', function () {
+      done = true;
+      net.host = true; net.code = code; net.role = role === 'ref' ? 'ref' : 'A'; net.conns = [];
+      room = { code: code, players: { A: null, B: null }, seats: { A: role !== 'ref', B: false }, refs: role === 'ref' ? 1 : 0, log: [] };
+      netStatus = ''; roomOpen = true; render(); netSync();
+    });
+    p.on('connection', function (c) { if (room) hostConn(c); });
+    p.on('error', function (er) {
+      if (!done && er.type === 'unavailable-id' && (tries || 0) < 3) { createRoom(role, (tries || 0) + 1); return; }
+      if (done) { leaveRoom('連線中斷（' + er.type + '）。'); return; }
+      resetNet(); netStatus = '無法建立房間（' + er.type + '），可能是網路或環境不允許連線。'; render();
+    });
+    setTimeout(function () { if (!done && net.peer === p) { resetNet(); netStatus = '建立房間逾時，請確認網路。'; render(); } }, 12000);
+  }
+  function joinRoom(code, role) {
+    if (typeof Peer !== 'function') { netStatus = '連線元件沒有載入，請確認網路後重新整理。'; render(); return; }
+    resetNet(); pendingCode = null; netStatus = '連線中…'; render();
+    var p;
+    try { p = new Peer(); } catch (x) { netStatus = '無法連線。'; render(); return; }
+    net.peer = p;
+    var got = false;
+    p.on('open', function () {
+      var conn = p.connect('plakoro-' + code, { reliable: true });
+      net.conn = conn; net.code = code;
+      conn.on('open', function () { conn.send({ t: 'hello', role: role === 'ref' ? 'ref' : 'player' }); });
+      conn.on('data', function (m) {
+        if (!m) return;
+        if (m.t === 'welcome') { got = true; net.role = m.role; netStatus = ''; roomOpen = false; render(); netSync(); }
+        else if (m.t === 'state') { room = m.room; fromRoom(); render(); }
+        else if (m.t === 'full') leaveRoom('房間已滿，兩個選手位置都有人了。可以改用裁判身分加入。');
+      });
+      conn.on('close', function () { if (net.conn === conn) leaveRoom('房間已關閉。'); });
+    });
+    p.on('error', function (er) {
+      var t = er.type === 'peer-unavailable' ? '找不到這個房間代碼，請確認後再試。' : '連線失敗（' + er.type + '）。';
+      if (got) leaveRoom(t); else { resetNet(); netStatus = t; render(); }
+    });
+    setTimeout(function () { if (!got && net.peer === p) { resetNet(); netStatus = '連線逾時，請確認房間代碼與網路。'; render(); } }, 12000);
+  }
+
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function oppHTML() {
+    var s = mySlot(); if (!s) return '';
+    var o = oppData();
+    if (!o) return '<div class="opp">對手 ' + (s === 'A' ? 'B' : 'A') + '：等待加入…</div>';
+    return '<div class="opp"><span>對手 ' + (s === 'A' ? 'B' : 'A') + '：<b>' + esc(o.tw) + '</b> ・ HP <b>' + o.hp + '</b> ・ 場上 ' + o.picks.length + ' / 4</span>' +
+      '<span class="on">' + o.picks.map(function (p) { return '<span class="pill" data-t="' + esc(p.t) + '">' + esc(p.zh) + (o.last === p.n ? '（用過）' : '') + '</span>'; }).join('') + '</span></div>';
+  }
+  function qrHTML(url) {
+    try {
+      if (typeof qrcode !== 'function') return '';
+      var q = qrcode(0, 'M'); q.addData(url); q.make();
+      var n = q.getModuleCount(), d = '';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + c + ',' + r + 'h1v1h-1z';
+      return '<div class="qr"><svg viewBox="-2 -2 ' + (n + 4) + ' ' + (n + 4) + '" shape-rendering="crispEdges" role="img" aria-label="加入房間的 QR code"><rect x="-2" y="-2" width="' + (n + 4) + '" height="' + (n + 4) + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg></div>';
+    } catch (x) { return ''; }
+  }
+  function refCard(s) {
+    var p = room && room.players[s], h = '<article class="pcard"><h3>選手 ' + s;
+    if (!p) return h + '</h3><p class="foot" style="margin:0">' + (room && room.seats[s] ? '已加入，還沒選角色…' : '等待加入…') + '</p></article>';
+    var pct = Math.max(0, Math.min(100, Math.round(p.hp / (p.max || 120) * 100)));
+    h += ' ・ ' + esc(p.tw) + ' <span class="en" data-t="' + esc(p.t) + '">' + esc(p.t) + '</span>' + (p.w ? ' <span style="font-size:.8rem;font-weight:500;color:var(--muted)">弱點</span> <span class="en" data-t="' + esc(p.w) + '">' + esc(p.w) + '</span>' : '') + '</h3>';
+    h += '<div class="hpbig">' + p.hp + ' <small>/ ' + (p.max || 120) + '</small></div><div class="meter"><i class="' + (pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '') + '" style="width:' + pct + '%"></i></div>';
+    h += '<div class="hpbtns">' + [-50, -30, -20, -10, 10, 30].map(function (d) { return '<button type="button" class="btn" data-act="rhp" data-s="' + s + '" data-d="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</button>'; }).join('') + '</div>';
+    h += '<div class="dmgrow"><input id="rdm-' + s + '" type="number" inputmode="numeric" placeholder="傷害" aria-label="選手 ' + s + ' 受到的傷害"><label><input type="checkbox" id="rwk-' + s + '">弱點 +20</label><button type="button" class="btn prim big" data-act="rdmg" data-s="' + s + '">扣血</button></div>';
+    h += '<div class="setrow"><label for="rhpin-' + s + '">直接設定 HP</label><input id="rhpin-' + s + '" type="number" inputmode="numeric" value="' + p.hp + '"></div>';
+    h += '<div class="fieldlist">' + (p.picks.length ? p.picks.map(function (m) { return '<span class="pill' + (p.last === m.n ? ' used' : '') + '" data-t="' + esc(m.t) + '">' + esc(m.zh) + (p.last === m.n ? '（用過）' : '') + '</span>'; }).join('') : '<span class="foot">場上還沒有招式</span>') + '</div></article>';
+    return h;
+  }
+  function refHTML() {
+    var h = '<div class="refbar"><span><b>裁判</b> ・ 房間 <b>' + esc(net.code) + '</b></span><button type="button" class="btn" data-act="openroom">QR／房間</button></div>';
+    h += refCard('A') + refCard('B');
+    var lg = room ? room.log.slice(-10).reverse() : [];
+    h += '<section class="pcard"><h3>血量紀錄</h3>' + (lg.length ? '<ul class="log">' + lg.map(function (x) {
+      var dt = new Date(x.t), tm = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
+      return '<li>' + tm + '　選手 ' + x.s + '　<b>' + x.a + ' → ' + x.b + '</b>（' + (x.b - x.a > 0 ? '+' : '') + (x.b - x.a) + '，' + x.by + '）</li>';
+    }).join('') + '</ul>' : '<p class="foot" style="margin:0">還沒有紀錄。</p>') + '</section>';
+    return h;
+  }
+  function roomUI() {
+    var isref = net.role === 'ref';
+    document.body.className = isref ? 'isref' : '';
+    var rb = document.getElementById('roombtn');
+    rb.textContent = net.role ? ('房間 ' + net.code + ' ・ ' + (isref ? '裁判' : '選手 ' + net.role)) : '對戰房間';
+    rb.setAttribute('data-on', net.role ? 'true' : 'false');
+    var rv = document.getElementById('refview');
+    if (isref) {
+      var ae = document.activeElement;
+      if (!(ae && ae.tagName === 'INPUT' && rv.contains(ae))) rv.innerHTML = refHTML();
+    } else rv.innerHTML = '';
+    var sh = document.getElementById('rsheet');
+    sh.className = 'sheet' + (roomOpen ? ' open' : '');
+    document.documentElement.className = (pickerOpen || roomOpen) ? 'lock' : '';
+    if (!roomOpen) return;
+    var h = '';
+    if (net.role) {
+      var link = roomLink();
+      h += '<div class="row"><span>你是 <b>' + (isref ? '裁判' : '選手 ' + net.role) + '</b></span></div>';
+      h += qrHTML(link) + '<div class="code" style="text-align:center">' + esc(net.code) + '</div>';
+      h += '<p class="foot" style="margin:0;text-align:center">朋友用手機相機掃 QR，或貼上連結，就會開啟這個頁面並選擇身分。</p>';
+      h += '<div class="row"><input type="text" class="link" id="rlink" readonly value="' + esc(link) + '" aria-label="房間連結"><button type="button" class="btn big" data-act="copylink">複製連結</button></div>';
+      ['A', 'B'].forEach(function (s) {
+        var p = room && room.players[s];
+        h += '<div class="seat"><span>選手 ' + s + '</span><span>' + (p ? esc(p.tw) : (room && room.seats[s] ? '已加入' : '空位')) + '</span></div>';
+      });
+      h += '<div class="seat"><span>裁判</span><span>' + (room ? room.refs : 0) + ' 人</span></div>';
+      h += '<button type="button" class="btn big" data-act="leaveroom">離開房間</button>';
+    } else if (pendingCode) {
+      h += '<h3>要加入房間 <b>' + esc(pendingCode) + '</b></h3><div class="row"><button type="button" class="btn prim big" data-act="joinroom" data-r="player">以選手加入</button><button type="button" class="btn big" data-act="joinroom" data-r="ref">以裁判加入</button></div><button type="button" class="btn" data-act="cancelpend">取消</button>';
+    } else {
+      h += '<h3>建立房間</h3><div class="row"><button type="button" class="btn prim big" data-act="mkroom" data-r="player">我是選手</button><button type="button" class="btn big" data-act="mkroom" data-r="ref">我是裁判</button></div>';
+      h += '<h3>加入房間</h3><div class="row"><input type="text" id="rcode" maxlength="8" placeholder="房間代碼" autocomplete="off" aria-label="房間代碼"></div><div class="row"><button type="button" class="btn prim big" data-act="joinroom" data-r="player">以選手加入</button><button type="button" class="btn big" data-act="joinroom" data-r="ref">以裁判加入</button></div>';
+    }
+    h += '<div class="stat" role="status">' + esc(netStatus) + '</div>';
+    var rc = document.getElementById('rcode'), keep = rc ? rc.value : '';
+    document.getElementById('rpanel').innerHTML = h;
+    if (keep && document.getElementById('rcode')) document.getElementById('rcode').value = keep;
+  }
+  document.addEventListener('focusout', function () { setTimeout(function () { if (net.role === 'ref') render(); }, 80); });
+  (function () {
+    var mm = /room=([A-Za-z0-9]{4,8})/.exec(location.hash || '');
+    if (mm) { pendingCode = mm[1].toUpperCase(); roomOpen = true; pickerOpen = false; try { history.replaceState(null, '', location.pathname + location.search); } catch (x) {} }
+  })();
   document.getElementById('legend').innerHTML = '<span><b>角色骰方向</b></span><div class="grid">' +
     [['上', '立起'], ['下', '倒立'], ['前', '仰躺'], ['後', '俯臥']].map(function (x) {
       return '<span><i class="dir" role="img" aria-label="' + x[0] + '"><img src="' + DIRIMG[x[0]] + '" alt="' + x[0] + '"></i>' + x[1] + '</span>';
