@@ -855,7 +855,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     if (act === 'evolve' && evoBlocked()) { say('已預備，先取消預備才能進化。'); return; }
     if (act === 'openpick') { pickerOpen = true; render(); return; }
     if (act === 'closepick') { pickerOpen = false; render(); return; }
-    if (act === 'char') { pickerOpen = false; S.ch = b.getAttribute('data-k'); msg = ''; CHARS.forEach(function (b) {
+    if (act === 'char') { pickerOpen = false; var nk = b.getAttribute('data-k'); if (nk !== S.ch) delete S.hp[nk]; S.ch = nk; msg = ''; CHARS.forEach(function (b) {
         if (!b.evo || b.hid) return;
         var inChain = false, n = b.evo;
         while (n && CH[n]) { if (n === S.ch) inChain = true; n = CH[n].evo; }
