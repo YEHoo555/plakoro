@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PLAKORO 配招台</title>
+<meta name="claude:search" content="PLAKORO 配招台：選角色、從招式卡挑 4 張上場，附 HP 計數。可建立對戰房間，支援雙人對戰、4 人亂鬥和 2 打 2 團體戰，裁判看得到所有招式、排名與生命值。手機直式與橫式皆可用，介面為淺色卡片風格。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
 /* Layout: character picker on top, one field mat (HP + 4 slots) in the middle, full move pool below. */
@@ -738,10 +739,10 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       '<span class="efs">' + efs + '</span>';
     if (mode === 'view') return '<article class="mv">' + inner + '</article>';
     if (mode === 'pool') {
-      var on = picks.indexOf(i) >= 0, od = oppData();
-      var blocked = !on && !!od && od.picks.some(function (p) { return p.n === m.n; }), pl = picksLocked();
+      var on = picks.indexOf(i) >= 0;
+      var blocked = !on && othersData().some(function (o) { return o.d && !o.d.hidden && o.d.picks.some(function (p) { return p.n === m.n; }); }), pl = picksLocked();
       return '<button type="button" class="mv" data-act="pick" data-i="' + i + '" aria-pressed="' + on + '"' + (blocked || pl ? ' disabled' : '') + '>' + inner +
-        '<span class="lockbadge" style="color:var(--muted)">' + (pl ? (on ? '已上場（已鎖定）' : '已鎖定') : blocked ? '對手已選，無法選' : on ? '已上場，點一下移除' : '點一下放上場') + '</span></button>';
+        '<span class="lockbadge" style="color:var(--muted)">' + (pl ? (on ? '已上場（已鎖定）' : '已鎖定') : blocked ? '隊友已選，無法選' : on ? '已上場，點一下移除' : '點一下放上場') + '</span></button>';
     }
     return '<article class="mv' + (locked ? ' locked' : '') + '">' + inner +
       (locked ? '<span class="lockbadge">上回合用過，本回合不能選</span>' : '') +
@@ -821,7 +822,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var c = CH[S.ch], picks = S.picks[c.k], act = b.getAttribute('data-act'), i = +b.getAttribute('data-i');
     if (act === 'openroom') { roomOpen = true; render(); return; }
     if (act === 'closeroom') { roomOpen = false; render(); return; }
-    if (act === 'mkroom') { createRoom(b.getAttribute('data-r'), +b.getAttribute('data-n') || 2); return; }
+    if (act === 'mkroom') { createRoom(b.getAttribute('data-r'), +b.getAttribute('data-n') || 2, b.getAttribute('data-m') || ''); return; }
     if (act === 'joinroom') {
       var jc = (pendingCode || (document.getElementById('rcode') || {}).value || '').trim().toUpperCase();
       if (!jc) { netStatus = '請輸入房間代碼。'; render(); return; }
@@ -913,6 +914,11 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   function mySlot() { return SL.indexOf(net.role) >= 0 ? net.role : null; }
   function activeSlots() { return SL.slice(0, (room && room.n) || 2); }
   function isPlayerRole(r) { return SL.indexOf(r) >= 0; }
+  function teamOf(k) { return k === 'A' || k === 'B' ? 1 : 2; }
+  function teamName(t) { return t === 1 ? '紅隊' : '藍隊'; }
+  function isTeam() { return !!(room && room.team); }
+  function modeName() { return isTeam() ? '2打2團體戰' : (room && room.n === 4) ? '4人亂鬥' : '雙人對戰'; }
+  function tagOf(k) { return isTeam() ? teamName(teamOf(k)) + '・' : ''; }
   var RV = null;
   function viewRoom() { var s = mySlot(); if (!s || !room) return room; return net.host ? snapFor(s) : room; }
   function othersData() {
@@ -987,7 +993,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     if (isPlayerRole(role)) {
       SL.forEach(function (k) {
         var p = r.players[k];
-        if (k !== role && p) { p.pn = p.picks.length; p.picks = []; p.last = null; p.hidden = true; }
+        if (k !== role && p && !(room.team && teamOf(k) === teamOf(role))) { p.pn = p.picks.length; p.picks = []; p.last = null; p.hidden = true; }
       });
     }
     return r;
@@ -998,7 +1004,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   }
   function seated() { return activeSlots().filter(function (k) { return room.players[k]; }); }
   function resetPhase() {
-    room.phase = 'setup'; room.order = []; room.turn = null; room.used = false; room.out = []; room.over = false; room.winner = null;
+    room.phase = 'setup'; room.order = []; room.turn = null; room.used = false; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
     SL.forEach(function (k) { var p = room.players[k]; if (p) { p.ready = false; p.fixed = false; p.last = null; } });
   }
   function nextTurn() {
@@ -1014,14 +1020,29 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     room.out = room.out.filter(function (k) { return room.players[k] && room.players[k].hp <= 0; });
     sl.forEach(function (k) { var p = room.players[k]; if (p && p.hp <= 0 && room.out.indexOf(k) < 0) room.out.push(k); });
     var alive = sl.filter(function (k) { return room.players[k] && room.players[k].hp > 0; });
-    room.over = sl.length >= 2 && alive.length <= 1;
-    room.winner = room.over && alive.length === 1 ? alive[0] : null;
+    if (room.team) {
+      var a1 = alive.filter(function (k) { return teamOf(k) === 1; }).length, a2 = alive.length - a1;
+      var h1 = sl.some(function (k) { return teamOf(k) === 1; }), h2 = sl.some(function (k) { return teamOf(k) === 2; });
+      room.over = h1 && h2 && (a1 === 0 || a2 === 0);
+      room.winnerTeam = room.over ? (a1 > 0 ? 1 : a2 > 0 ? 2 : null) : null;
+      room.winner = null;
+    } else {
+      room.over = sl.length >= 2 && alive.length <= 1;
+      room.winner = room.over && alive.length === 1 ? alive[0] : null;
+    }
     if (!room.over && room.turn && room.players[room.turn] && room.players[room.turn].hp <= 0) nextTurn();
   }
   function startBattle() {
     var sl = seated().slice();
-    for (var i = sl.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = sl[i]; sl[i] = sl[j]; sl[j] = t; }
-    room.phase = 'play'; room.order = sl; room.turn = sl[0]; room.used = false; room.out = []; room.over = false; room.winner = null;
+    function shuf(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+    shuf(sl);
+    if (room.team) {
+      var t1 = shuf(sl.filter(function (k) { return teamOf(k) === 1; })), t2 = shuf(sl.filter(function (k) { return teamOf(k) === 2; }));
+      var f = Math.random() < 0.5 ? [t1, t2] : [t2, t1];
+      sl = [];
+      for (var q = 0; q < 2; q++) { if (f[0][q]) sl.push(f[0][q]); if (f[1][q]) sl.push(f[1][q]); }
+    }
+    room.phase = 'play'; room.order = sl; room.turn = sl[0]; room.used = false; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
     sl.forEach(function (k) { room.players[k].fixed = true; });
     checkOut();
   }
@@ -1038,7 +1059,8 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     }
     else if (m.t === 'start' && e.role === 'ref' && room.phase === 'setup') {
       var sd = seated();
-      if (sd.length >= 2 && sd.every(function (k) { return room.players[k].ready; })) { startBattle(); broadcast(); }
+      var okT = !room.team || (sd.some(function (k) { return teamOf(k) === 1; }) && sd.some(function (k) { return teamOf(k) === 2; }));
+      if (sd.length >= 2 && okT && sd.every(function (k) { return room.players[k].ready; })) { startBattle(); broadcast(); }
     }
     else if (m.t === 'endturn' && room.phase === 'play' && !room.over && (e.role === room.turn || e.role === 'ref')) { nextTurn(); broadcast(); }
     else if (m.t === 'swap' && room.phase === 'play' && canCtl(e)) {
@@ -1121,7 +1143,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     room = null;
   }
   function leaveRoom(text) { resetNet(); netStatus = text || ''; if (text) roomOpen = true; render(); }
-  function createRoom(role, n, tries) {
+  function createRoom(role, n, mode, tries) {
     if (typeof Peer !== 'function') { netStatus = '連線元件沒有載入，請確認網路後重新整理。'; render(); return; }
     resetNet(); pendingCode = null; netStatus = '建立房間中…'; render();
     var code = genCode(), p;
@@ -1131,12 +1153,12 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     p.on('open', function () {
       done = true;
       net.host = true; net.code = code; net.role = role === 'ref' ? 'ref' : 'A'; net.conns = [];
-      room = { code: code, n: n === 4 ? 4 : 2, phase: 'setup', order: [], turn: null, used: false, out: [], over: false, winner: null, players: { A: null, B: null, C: null, D: null }, seats: { A: role !== 'ref', B: false, C: false, D: false }, refs: role === 'ref' ? 1 : 0, log: [] };
+      room = { code: code, n: n === 4 ? 4 : 2, team: n === 4 && mode === 'team', winnerTeam: null, phase: 'setup', order: [], turn: null, used: false, out: [], over: false, winner: null, players: { A: null, B: null, C: null, D: null }, seats: { A: role !== 'ref', B: false, C: false, D: false }, refs: role === 'ref' ? 1 : 0, log: [] };
       netStatus = ''; roomOpen = true; render(); netSync();
     });
     p.on('connection', function (c) { if (room) hostConn(c); });
     p.on('error', function (er) {
-      if (!done && er.type === 'unavailable-id' && (tries || 0) < 3) { createRoom(role, n, (tries || 0) + 1); return; }
+      if (!done && er.type === 'unavailable-id' && (tries || 0) < 3) { createRoom(role, n, mode, (tries || 0) + 1); return; }
       if (done) { leaveRoom('連線中斷（' + er.type + '）。'); return; }
       resetNet(); netStatus = '無法建立房間（' + er.type + '），可能是網路或環境不允許連線。'; render();
     });
@@ -1181,12 +1203,12 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       return '<div class="phase"><span><span class="badge">預備中</span> ' + (p.ready ? '你已預備' : '還沒預備') + ' ・ 其他選手 ' + rc + ' / ' + (n - 1) + ' 已預備<br><small class="foot">所有人預備好才會開始，其他選手的招式不會公開；與別人同名的招式會被自動拿掉。</small></span>' +
         '<button type="button" class="btn ' + (p.ready ? '' : 'prim ') + 'big" data-act="ready" data-v="' + (p.ready ? 0 : 1) + '"' + (!p.ready && (S.picks[S.ch] || []).length !== 4 ? ' disabled' : '') + '>' + (p.ready ? '取消預備' : '預備開始') + '</button></div>';
     }
-    var pos = room.order.indexOf(s) + 1, ord = n === 2 ? (pos === 1 ? '先手' : '後手') : '第 ' + pos + ' 順位';
+    var pos = room.order.indexOf(s) + 1, ord = (room.team ? teamName(teamOf(s)) + '・' : '') + (n === 2 ? (pos === 1 ? '先手' : '後手') : '第 ' + pos + ' 順位');
     var st;
-    if (room.over) st = '<span class="badge go">對戰結束</span> ' + (room.winner === s ? '你獲勝！' : room.winner ? '勝者：選手 ' + room.winner : '無人獲勝') + (p.hp <= 0 ? '（你已淘汰）' : '');
+    if (room.over) st = '<span class="badge go">對戰結束</span> ' + (room.team ? (room.winnerTeam === teamOf(s) ? '你的隊伍獲勝！' : room.winnerTeam ? '勝者：' + teamName(room.winnerTeam) : '平手') : (room.winner === s ? '你獲勝！' : room.winner ? '勝者：選手 ' + room.winner : '無人獲勝')) + (p.hp <= 0 ? '（你已淘汰）' : '');
     else if (p.hp <= 0) st = '<span class="badge">已淘汰</span> 等待對戰結束';
     else if (room.turn === s) st = '<span class="badge go">輪到你</span> ' + (room.used ? '已出招，結束後換下一位' : '請出招');
-    else st = '<span class="badge">等待中</span> 輪到 <b>選手 ' + room.turn + '</b>';
+    else st = '<span class="badge">等待中</span> 輪到 <b>' + tagOf(room.turn) + '選手 ' + room.turn + '</b>';
     return '<div class="phase"><span>' + st + ' ・ 你是 <b>' + ord + '</b></span>' +
       (room.turn === s && !room.over ? '<button type="button" class="btn prim big" data-act="endturn">回合結束</button>' : '') +
       (room.refs === 0 ? '<button type="button" class="btn" data-act="reset">重新預備</button>' : '') + '</div>';
@@ -1195,9 +1217,10 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var s = mySlot(); if (!s) return '';
     var oth = othersData(); if (!oth.length) return '';
     return '<div class="opp">' + oth.map(function (o) {
-      var d = o.d, lab = '選手 ' + o.s;
+      var d = o.d, mate = room.team && teamOf(o.s) === teamOf(s), lab = (room.team ? (mate ? '隊友' : '敵隊') + '・' : '') + '選手 ' + o.s;
       if (!d) return '<span class="orow">' + lab + '：' + (room.seats[o.s] ? '已加入，還沒選角色…' : '等待加入…') + '</span>';
       var st = room.phase === 'setup' ? (d.ready ? '已預備' : '準備中') : d.hp <= 0 ? '已淘汰' : room.turn === o.s ? '出手中' : '等待';
+      if (mate && !d.hidden) return '<span class="orow">' + lab + '：<b>' + esc(d.tw) + '</b> ・ HP <b>' + d.hp + '</b> ・ ' + st + '<span class="on">' + d.picks.map(function (p) { return '<span class="pill" data-t="' + esc(p.t) + '">' + esc(p.zh) + (d.last === p.n ? '（用過）' : '') + '</span>'; }).join('') + '</span></span>';
       return '<span class="orow">' + lab + '：<b>' + esc(d.tw) + '</b> ・ HP <b>' + d.hp + '</b> ・ ' + st + ' ・ 招式只有裁判看得到</span>';
     }).join('') + '</div>';
   }
@@ -1230,7 +1253,15 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   function boardHTML() {
     var rk = ranking();
     if (!rk.length) return '<p class="foot" style="margin:0">還沒有選手加入。</p>';
-    return '<div class="board">' + rk.map(function (x) {
+    var th = '';
+    if (isTeam()) {
+      th = '<div class="refctl">' + [1, 2].map(function (t) {
+        var m = rk.filter(function (x) { return teamOf(x.s) === t; }), hp = 0, al = 0;
+        m.forEach(function (x) { var p = room.players[x.s]; hp += p.hp; if (p.hp > 0) al++; });
+        return '<span class="badge' + (room.winnerTeam === t ? ' go' : '') + '">' + teamName(t) + '　合計 HP ' + hp + '　存活 ' + al + ' / ' + m.length + '</span>';
+      }).join('') + '</div>';
+    }
+    return th + '<div class="board">' + rk.map(function (x) {
       var p = room.players[x.s], playing = room.phase === 'play';
       var mv;
       if (!playing) mv = p.ready ? '已預備' : '準備中';
@@ -1238,12 +1269,12 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       else if (room.turn === x.s && !room.over) mv = '<b>出手中</b>　當前技能：' + (room.used && lastZh(p) ? '<b>' + esc(lastZh(p)) + '</b>' : '尚未出招');
       else mv = '上次技能：' + (lastZh(p) ? esc(lastZh(p)) : '—');
       return '<div class="brow' + (playing && room.turn === x.s && !room.over ? ' turn' : '') + (p.hp <= 0 ? ' out' : '') + '"><span class="rk">' + x.r + '</span>' +
-        '<span class="who">選手 ' + x.s + '・' + esc(p.tw) + '</span><span class="hpn">' + p.hp + '<small style="font-weight:500;color:var(--muted)"> / ' + (p.max || 120) + '</small></span>' +
+        '<span class="who">' + tagOf(x.s) + '選手 ' + x.s + '・' + esc(p.tw) + '</span><span class="hpn">' + p.hp + '<small style="font-weight:500;color:var(--muted)"> / ' + (p.max || 120) + '</small></span>' +
         '<span class="mvnow">' + mv + '</span></div>';
     }).join('') + '</div>';
   }
   function refCard(s) {
-    var p = room && room.players[s], h = '<article class="pcard"><h3>選手 ' + s;
+    var p = room && room.players[s], h = '<article class="pcard"><h3>' + tagOf(s) + '選手 ' + s;
     if (!p) return h + '</h3><p class="foot" style="margin:0">' + (room && room.seats[s] ? '已加入，還沒選角色…' : '等待加入…') + '</p></article>';
     var pct = Math.max(0, Math.min(100, Math.round(p.hp / (p.max || 120) * 100)));
     h += ' ・ ' + esc(p.tw) + ' <span class="en" data-t="' + esc(p.t) + '">' + esc(p.t) + '</span>' + (p.w ? ' <span style="font-size:.8rem;font-weight:500;color:var(--muted)">弱點</span> <span class="en" data-t="' + esc(p.w) + '">' + esc(p.w) + '</span>' : '') + (room.phase === 'play' && room.turn === s && !room.over ? ' <span class="badge go">輪到</span>' : '') + '</h3>';
@@ -1260,10 +1291,10 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   }
   function refHTML() {
     var n = (room && room.n) || 2, play = room && room.phase === 'play';
-    var h = '<div class="refbar"><span><b>裁判</b> ・ ' + (n === 4 ? '4人亂鬥' : '雙人對戰') + ' ・ 房間 <b>' + esc(net.code) + '</b></span><button type="button" class="btn" data-act="openroom">QR／房間</button></div>';
+    var h = '<div class="refbar"><span><b>裁判</b> ・ ' + modeName() + ' ・ 房間 <b>' + esc(net.code) + '</b></span><button type="button" class="btn" data-act="openroom">QR／房間</button></div>';
     var sd = room ? seated() : [], allReady = sd.length >= 2 && sd.every(function (k) { return room.players[k].ready; });
     h += '<section class="pcard"><div class="refctl"><span class="badge ' + (play ? 'go' : '') + '">' + (room && room.over ? '對戰結束' : play ? '對戰中' : '預備中') + '</span>' +
-      (play ? '<span>順序：<b>' + room.order.join(' → ') + '</b>　輪到 <b>選手 ' + room.turn + '</b>' + (room.over ? '　勝者：' + (room.winner ? '選手 ' + room.winner : '無') : '') + '</span>' :
+      (play ? '<span>順序：<b>' + room.order.join(' → ') + '</b>　輪到 <b>' + tagOf(room.turn) + '選手 ' + room.turn + '</b>' + (room.over ? '　勝者：' + (room.team ? (room.winnerTeam ? teamName(room.winnerTeam) : '平手') : room.winner ? '選手 ' + room.winner : '無') : '') + '</span>' :
         '<span>' + sd.map(function (k) { return k + (room.players[k].ready ? '✓' : '…'); }).join('　') + '　(' + sd.length + ' / ' + n + ' 人)</span>') + '</div>' +
       '<div class="refctl">' +
       (!play ? '<button type="button" class="btn prim" data-act="start"' + (allReady ? '' : ' disabled') + '>開始對戰</button>' : '') +
@@ -1296,20 +1327,20 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var h = '';
     if (net.role) {
       var link = roomLink();
-      h += '<div class="row"><span>' + (room && room.n === 4 ? '4人亂鬥　' : '雙人對戰　') + '你是 <b>' + (isref ? '裁判' : '選手 ' + net.role) + '</b></span></div>';
+      h += '<div class="row"><span>' + modeName() + '　' + '你是 <b>' + (isref ? '裁判' : '選手 ' + net.role) + '</b></span></div>';
       h += qrHTML(link) + '<div class="code" style="text-align:center">' + esc(net.code) + '</div>';
       h += '<p class="foot" style="margin:0;text-align:center">朋友用手機相機掃 QR，或貼上連結，就會開啟這個頁面並選擇身分。</p>';
       h += '<div class="row"><input type="text" class="link" id="rlink" readonly value="' + esc(link) + '" aria-label="房間連結"><button type="button" class="btn big" data-act="copylink">複製連結</button></div>';
       activeSlots().forEach(function (s) {
         var p = room && room.players[s];
-        h += '<div class="seat"><span>選手 ' + s + '</span><span>' + (p ? esc(p.tw) : (room && room.seats[s] ? '已加入' : '空位')) + '</span></div>';
+        h += '<div class="seat"><span>' + tagOf(s) + '選手 ' + s + '</span><span>' + (p ? esc(p.tw) : (room && room.seats[s] ? '已加入' : '空位')) + '</span></div>';
       });
       h += '<div class="seat"><span>裁判</span><span>' + (room ? room.refs : 0) + ' 人</span></div>';
       h += '<button type="button" class="btn big" data-act="leaveroom">離開房間</button>';
     } else if (pendingCode) {
       h += '<h3>要加入房間 <b>' + esc(pendingCode) + '</b></h3><div class="row"><button type="button" class="btn prim big" data-act="joinroom" data-r="player">以選手加入</button><button type="button" class="btn big" data-act="joinroom" data-r="ref">以裁判加入</button></div><button type="button" class="btn" data-act="cancelpend">取消</button>';
     } else {
-      h += '<h3>建立雙人對戰</h3><div class="row"><button type="button" class="btn prim big" data-act="mkroom" data-r="player" data-n="2">我是選手</button><button type="button" class="btn big" data-act="mkroom" data-r="ref" data-n="2">我是裁判</button></div><h3>建立 4 人亂鬥</h3><div class="row"><button type="button" class="btn prim big" data-act="mkroom" data-r="player" data-n="4">我是選手</button><button type="button" class="btn big" data-act="mkroom" data-r="ref" data-n="4">我是裁判</button></div>';
+      h += '<h3>建立雙人對戰</h3><div class="row"><button type="button" class="btn prim big" data-act="mkroom" data-r="player" data-n="2">我是選手</button><button type="button" class="btn big" data-act="mkroom" data-r="ref" data-n="2">我是裁判</button></div><h3>建立 2打2 團體戰（A、B 紅隊 vs C、D 藍隊）</h3><div class="row"><button type="button" class="btn prim big" data-act="mkroom" data-r="player" data-n="4" data-m="team">我是選手</button><button type="button" class="btn big" data-act="mkroom" data-r="ref" data-n="4" data-m="team">我是裁判</button></div><h3>建立 4 人亂鬥</h3><div class="row"><button type="button" class="btn prim big" data-act="mkroom" data-r="player" data-n="4">我是選手</button><button type="button" class="btn big" data-act="mkroom" data-r="ref" data-n="4">我是裁判</button></div>';
       h += '<h3>加入房間</h3><div class="row"><input type="text" id="rcode" maxlength="8" placeholder="房間代碼" autocomplete="off" aria-label="房間代碼"></div><div class="row"><button type="button" class="btn prim big" data-act="joinroom" data-r="player">以選手加入</button><button type="button" class="btn big" data-act="joinroom" data-r="ref">以裁判加入</button></div>';
     }
     h += '<div class="stat" role="status">' + esc(netStatus) + '</div>';
