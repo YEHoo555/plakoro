@@ -871,7 +871,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     if ((act === 'use' || act === 'clearlast') && mySlot() && room) { var ub = useBlock(act); if (ub) { say(ub); return; } }
     if ((act === 'pick' || act === 'clearpicks') && picksLocked()) { say('已鎖定，不能更改場上招式。'); return; }
     if (act === 'devolve' && devoBlocked()) { say('預備或對戰中不能退回進化前。'); return; }
-    if (act === 'evolve' && evoBlocked()) { say('已預備，先取消預備才能進化。'); return; }
+    if (act === 'evolve' && evoBlocked()) { say('對戰開始後才能進化。'); return; }
     if (act === 'openpick') { pickerOpen = true; render(); return; }
     if (act === 'closepick') { pickerOpen = false; render(); return; }
     if (act === 'char') { pickerOpen = false; var nk = b.getAttribute('data-k'); if (nk !== S.ch) delete S.hp[nk]; S.ch = nk; msg = ''; CHARS.forEach(function (b) {
@@ -973,7 +973,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   function sig(d) { return JSON.stringify([d.ch, d.hp, d.picks.map(function (p) { return p.n; }), d.last]); }
   function applySlot(d) {
     var c = CH[d.ch]; if (!c) return;
-    revealTo(d.ch); S.ch = d.ch;
+    revealTo(d.ch); resetChain(d.ch); S.ch = d.ch;
     var nm = names(c);
     S.picks[c.k] = d.picks.map(function (p) { return nm.indexOf(p.n); }).filter(function (i) { return i >= 0; });
     S.hp[c.k] = d.hp;
@@ -1031,7 +1031,11 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   function seated() { return activeSlots().filter(function (k) { return room.players[k]; }); }
   function resetPhase() {
     room.phase = 'setup'; room.order = []; room.turn = null; room.used = false; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
-    SL.forEach(function (k) { var p = room.players[k]; if (p) { p.ready = false; p.fixed = false; p.last = null; } });
+    SL.forEach(function (k) {
+      var p = room.players[k]; if (!p) return;
+      if (CH[p.ch] && CH[p.ch].hid) { var rc = CH[rootOf(p.ch)], was = p.off; room.players[k] = p = dataFor(rc, [], null, rc.hp == null ? 120 : rc.hp); p.off = was; }
+      p.ready = false; p.fixed = false; p.last = null;
+    });
   }
   function nextTurn() {
     var o = room.order, i = o.indexOf(room.turn);
@@ -1069,7 +1073,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       for (var q = 0; q < 2; q++) { if (f[0][q]) sl.push(f[0][q]); if (f[1][q]) sl.push(f[1][q]); }
     }
     room.phase = 'play'; room.order = sl; room.turn = sl[0]; room.used = false; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
-    sl.forEach(function (k) { room.players[k].fixed = true; });
+    sl.forEach(function (k) { var p = room.players[k]; p.fixed = true; if (p.hp !== (p.max || 120)) { pushLog(k, p.hp, p.max || 120, '開局'); p.hp = p.max || 120; } });
     checkOut();
   }
   function canCtl(e) { return e.role === 'ref' || room.refs === 0; }
@@ -1101,6 +1105,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     if (!d || !CH[d.ch] || !Array.isArray(d.picks)) return;
     var os = activeSlots().filter(function (k) { return k !== slot && room.players[k]; }).map(function (k) { return room.players[k]; }),
         cur = room.players[slot];
+    if (room.phase === 'setup' && CH[d.ch].hid) { var rc0 = CH[rootOf(d.ch)]; d = dataFor(rc0, [], null, rc0.hp == null ? 120 : rc0.hp); }
     var roots = os.map(function (o) { return rootOf(o.ch); });
     if (roots.indexOf(rootOf(d.ch)) >= 0) {
       if (cur) { broadcast(); return; }
@@ -1228,9 +1233,9 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   }
 
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function evoBlocked() { var p = myP(); return !!p && room.phase === 'setup' && p.ready; }
+  function evoBlocked() { var p = myP(); return !!p && room.phase === 'setup'; }
   function devoBlocked() { var p = myP(); return !!p && (room.phase === 'play' || p.ready); }
-  function evoBlocked() { var p = myP(); return !!p && room.phase === 'setup' && p.ready; }
+  function evoBlocked() { var p = myP(); return !!p && room.phase === 'setup'; }
   function devoBlocked() { var p = myP(); return !!p && (room.phase === 'play' || p.ready); }
   function endTurnHTML() {
     var s = mySlot(); if (!s || !room || room.phase !== 'play' || room.over || room.turn !== s) return '';
