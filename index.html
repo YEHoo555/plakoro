@@ -829,7 +829,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       joinRoom(jc, b.getAttribute('data-r')); return;
     }
     if (act === 'cancelpend') { pendingCode = null; render(); return; }
-    if (act === 'leaveroom') { leaveRoom(''); return; }
+    if (act === 'leaveroom') { clearLast(); try { if (net.conn && net.conn.open) net.conn.send({ t: 'bye' }); } catch (er) {} setTimeout(function () { leaveRoom(''); }, 150); return; }
     if (act === 'copylink') {
       var lk = roomLink();
       try { navigator.clipboard.writeText(lk).then(function () { netStatus = '已複製連結。'; render(); }, function () { var li = document.getElementById('rlink'); if (li) { li.focus(); li.select(); } }); }
@@ -981,6 +981,13 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     if (net.host) hostRecv({ role: net.role }, m);
     else if (net.conn && net.conn.open) net.conn.send(m);
   }
+  var memPid = null;
+  function getPid() {
+    try { var v = sessionStorage.getItem('plakoro-pid'); if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('plakoro-pid', v); } return v; }
+    catch (x) { if (!memPid) memPid = Math.random().toString(36).slice(2); return memPid; }
+  }
+  function saveLast(code) { try { localStorage.setItem('plakoro-last-room', JSON.stringify({ c: code, t: Date.now() })); } catch (x) {} }
+  function clearLast() { try { localStorage.removeItem('plakoro-last-room'); } catch (x) {} }
   function genCode() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = ''; for (var i = 0; i < 5; i++) r += a.charAt(Math.floor(Math.random() * a.length)); return r; }
   function roomLink() { return location.href.split('#')[0] + '#room=' + net.code; }
 
@@ -990,6 +997,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   }
   function snapFor(role) {
     var r = JSON.parse(JSON.stringify(room));
+    delete r.seatPid;
     if (isPlayerRole(role)) {
       SL.forEach(function (k) {
         var p = r.players[k];
@@ -1049,6 +1057,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   function canCtl(e) { return e.role === 'ref' || room.refs === 0; }
   function hostRecv(e, m) {
     if (m.t === 'sync' && isPlayerRole(e.role)) hostSync(e.role, m.d);
+    else if (m.t === 'bye' && isPlayerRole(e.role)) { freeSeat(e.role); e.gone = true; broadcast(); }
     else if (m.t === 'hp') hostHp(m.s, m.v, e.role);
     else if (m.t === 'ready' && isPlayerRole(e.role)) {
       var p = room.players[e.role];
@@ -1062,7 +1071,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       var okT = !room.team || (sd.some(function (k) { return teamOf(k) === 1; }) && sd.some(function (k) { return teamOf(k) === 2; }));
       if (sd.length >= 2 && okT && sd.every(function (k) { return room.players[k].ready; })) { startBattle(); broadcast(); }
     }
-    else if (m.t === 'endturn' && room.phase === 'play' && !room.over && (e.role === room.turn || e.role === 'ref')) { nextTurn(); broadcast(); }
+    else if (m.t === 'endturn' && room.phase === 'play' && !room.over && (e.role === room.turn || e.role === 'ref' || (room.players[room.turn] && room.players[room.turn].off))) { nextTurn(); broadcast(); }
     else if (m.t === 'swap' && room.phase === 'play' && canCtl(e)) {
       if (room.order.length === 2) room.order.reverse(); else room.order.push(room.order.shift());
       broadcast();
@@ -1098,7 +1107,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       else room.used = false;
     }
     d.hp = Math.max(0, Math.min(999, Math.round(+d.hp || 0)));
-    d.ready = ready;
+    d.ready = ready; d.off = false;
     d.fixed = room.phase === 'play' && (fixed || d.picks.length === 4);
     if (cur && cur.hp !== d.hp) pushLog(slot, cur.hp, d.hp, '選手');
     room.players[slot] = d; checkOut(); broadcast();
@@ -1111,28 +1120,37 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     p.hp = v; checkOut(); broadcast();
   }
   function hostConn(conn) {
-    var e = { conn: conn, role: null };
+    var e = { conn: conn, role: null, gone: false };
     conn.on('data', function (m) {
       if (m && m.t === 'hello' && !e.role) {
+        var back = false;
         if (m.role === 'ref') { e.role = 'ref'; room.refs++; }
         else {
-          var s = room.phase === 'play' ? null : activeSlots().filter(function (k) { return !room.seats[k]; })[0] || null;
-          if (!s) { conn.send({ t: 'full', why: room.phase });  setTimeout(function () { try { conn.close(); } catch (x) {} }, 300); return; }
-          room.seats[s] = true; e.role = s;
+          var sl = activeSlots(), s = null;
+          if (m.pid) s = sl.filter(function (k) { return room.seatPid[k] === m.pid; })[0] || null;
+          if (!s && room.phase !== 'play') s = sl.filter(function (k) { return !room.seats[k]; })[0] || null;
+          if (!s) s = sl.filter(function (k) { return room.seats[k] && room.players[k] && room.players[k].off; })[0] || null;
+          if (!s) { conn.send({ t: 'full', why: room.phase }); setTimeout(function () { try { conn.close(); } catch (x) {} }, 300); return; }
+          net.conns.forEach(function (c) { if (c.role === s && c !== e) { c.gone = true; try { c.conn.close(); } catch (x) {} } });
+          net.conns = net.conns.filter(function (c) { return !c.gone; });
+          room.seats[s] = true; room.seatPid[s] = m.pid || null; e.role = s;
+          if (room.players[s]) { room.players[s].off = false; back = true; }
         }
         net.conns.push(e);
-        conn.send({ t: 'welcome', role: e.role, code: room.code });
+        conn.send({ t: 'welcome', role: e.role, code: room.code, back: back });
         broadcast();
       } else if (e.role && m) hostRecv(e, m);
     });
     conn.on('close', function () { dropConn(e); });
     conn.on('error', function () { dropConn(e); });
   }
+  function freeSeat(k) { room.seats[k] = false; room.seatPid[k] = null; room.players[k] = null; resetPhase(); }
   function dropConn(e) {
     var i = net.conns.indexOf(e); if (i < 0) return;
     net.conns.splice(i, 1);
+    if (e.gone) return;
     if (e.role === 'ref') room.refs = Math.max(0, room.refs - 1);
-    else if (e.role) { room.seats[e.role] = false; room.players[e.role] = null; resetPhase(); }
+    else if (e.role) { if (room.players[e.role]) room.players[e.role].off = true; else freeSeat(e.role); }
     broadcast();
   }
   function resetNet() {
@@ -1153,7 +1171,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     p.on('open', function () {
       done = true;
       net.host = true; net.code = code; net.role = role === 'ref' ? 'ref' : 'A'; net.conns = [];
-      room = { code: code, n: n === 4 ? 4 : 2, team: n === 4 && mode === 'team', winnerTeam: null, phase: 'setup', order: [], turn: null, used: false, out: [], over: false, winner: null, players: { A: null, B: null, C: null, D: null }, seats: { A: role !== 'ref', B: false, C: false, D: false }, refs: role === 'ref' ? 1 : 0, log: [] };
+      room = { code: code, n: n === 4 ? 4 : 2, team: n === 4 && mode === 'team', winnerTeam: null, phase: 'setup', order: [], turn: null, used: false, out: [], over: false, winner: null, players: { A: null, B: null, C: null, D: null }, seats: { A: role !== 'ref', B: false, C: false, D: false }, seatPid: {}, refs: role === 'ref' ? 1 : 0, log: [] };
       netStatus = ''; roomOpen = true; render(); netSync();
     });
     p.on('connection', function (c) { if (room) hostConn(c); });
@@ -1174,14 +1192,14 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     p.on('open', function () {
       var conn = p.connect('plakoro-' + code, { reliable: true });
       net.conn = conn; net.code = code;
-      conn.on('open', function () { conn.send({ t: 'hello', role: role === 'ref' ? 'ref' : 'player' }); });
+      conn.on('open', function () { conn.send({ t: 'hello', role: role === 'ref' ? 'ref' : 'player', pid: getPid() }); });
       conn.on('data', function (m) {
         if (!m) return;
-        if (m.t === 'welcome') { got = true; net.role = m.role; netStatus = ''; roomOpen = false; render(); netSync(); }
+        if (m.t === 'welcome') { got = true; net.role = m.role; netStatus = ''; roomOpen = false; saveLast(net.code); render(); if (!m.back) netSync(); }
         else if (m.t === 'state') { room = m.room; fromRoom(); render(); }
-        else if (m.t === 'full') leaveRoom(m.why === 'play' ? '對戰已經開始，不能再以選手加入。可以改用裁判身分加入。' : '房間已滿，選手位置都有人了。可以改用裁判身分加入。');
+        else if (m.t === 'full') { clearLast(); leaveRoom(m.why === 'play' ? '對戰已經開始，不能再以選手加入。可以改用裁判身分加入。' : '房間已滿，選手位置都有人了。可以改用裁判身分加入。'); }
       });
-      conn.on('close', function () { if (net.conn === conn) leaveRoom('房間已關閉。'); });
+      conn.on('close', function () { if (net.conn === conn) { pendingCode = net.code; leaveRoom('連線中斷，或房間已關閉。可以按下方重新加入，原本的位置和資料會保留。'); } });
     });
     p.on('error', function (er) {
       var t = er.type === 'peer-unavailable' ? '找不到這個房間代碼，請確認後再試。' : '連線失敗（' + er.type + '）。';
@@ -1219,7 +1237,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     return '<div class="opp">' + oth.map(function (o) {
       var d = o.d, mate = room.team && teamOf(o.s) === teamOf(s), lab = (room.team ? (mate ? '隊友' : '敵隊') + '・' : '') + '選手 ' + o.s;
       if (!d) return '<span class="orow">' + lab + '：' + (room.seats[o.s] ? '已加入，還沒選角色…' : '等待加入…') + '</span>';
-      var st = room.phase === 'setup' ? (d.ready ? '已預備' : '準備中') : d.hp <= 0 ? '已淘汰' : room.turn === o.s ? '出手中' : '等待';
+      var st = d.off ? '離線' : room.phase === 'setup' ? (d.ready ? '已預備' : '準備中') : d.hp <= 0 ? '已淘汰' : room.turn === o.s ? '出手中' : '等待';
       if (mate && !d.hidden) return '<span class="orow">' + lab + '：<b>' + esc(d.tw) + '</b> ・ HP <b>' + d.hp + '</b> ・ ' + st + '<span class="on">' + d.picks.map(function (p) { return '<span class="pill" data-t="' + esc(p.t) + '">' + esc(p.zh) + (d.last === p.n ? '（用過）' : '') + '</span>'; }).join('') + '</span></span>';
       return '<span class="orow">' + lab + '：<b>' + esc(d.tw) + '</b> ・ HP <b>' + d.hp + '</b> ・ ' + st + ' ・ 招式只有裁判看得到</span>';
     }).join('') + '</div>';
@@ -1264,7 +1282,8 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     return th + '<div class="board">' + rk.map(function (x) {
       var p = room.players[x.s], playing = room.phase === 'play';
       var mv;
-      if (!playing) mv = p.ready ? '已預備' : '準備中';
+      if (p.off) mv = '離線，可按「結束當前回合」跳過';
+      else if (!playing) mv = p.ready ? '已預備' : '準備中';
       else if (p.hp <= 0) mv = '已淘汰';
       else if (room.turn === x.s && !room.over) mv = '<b>出手中</b>　當前技能：' + (room.used && lastZh(p) ? '<b>' + esc(lastZh(p)) + '</b>' : '尚未出招');
       else mv = '上次技能：' + (lastZh(p) ? esc(lastZh(p)) : '—');
@@ -1333,7 +1352,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       h += '<div class="row"><input type="text" class="link" id="rlink" readonly value="' + esc(link) + '" aria-label="房間連結"><button type="button" class="btn big" data-act="copylink">複製連結</button></div>';
       activeSlots().forEach(function (s) {
         var p = room && room.players[s];
-        h += '<div class="seat"><span>' + tagOf(s) + '選手 ' + s + '</span><span>' + (p ? esc(p.tw) : (room && room.seats[s] ? '已加入' : '空位')) + '</span></div>';
+        h += '<div class="seat"><span>' + tagOf(s) + '選手 ' + s + '</span><span>' + (p ? esc(p.tw) + (p.off ? '（離線）' : '') : (room && room.seats[s] ? '已加入' : '空位')) + '</span></div>';
       });
       h += '<div class="seat"><span>裁判</span><span>' + (room ? room.refs : 0) + ' 人</span></div>';
       h += '<button type="button" class="btn big" data-act="leaveroom">離開房間</button>';
@@ -1351,6 +1370,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   document.addEventListener('focusout', function () { setTimeout(function () { if (net.role === 'ref') render(); }, 80); });
   (function () {
     var mm = /room=([A-Za-z0-9]{4,8})/.exec(location.hash || '');
+    if (!mm) { try { var sv = JSON.parse(localStorage.getItem('plakoro-last-room') || 'null'); if (sv && sv.c && Date.now() - sv.t < 12 * 3600 * 1000) { pendingCode = sv.c; roomOpen = true; pickerOpen = false; } } catch (x) {} }
     if (mm) { pendingCode = mm[1].toUpperCase(); roomOpen = true; pickerOpen = false; try { history.replaceState(null, '', location.pathname + location.search); } catch (x) {} }
   })();
   document.getElementById('legend').innerHTML = '<span><b>角色骰方向</b></span><div class="grid">' +
