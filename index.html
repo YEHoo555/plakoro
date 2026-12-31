@@ -727,6 +727,9 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     clearTimeout(msgTimer);
     msgTimer = setTimeout(function () { msg = ''; render(); }, 2200);
   }
+  function autoPick(c) {
+    if (c && c.evo && c.m.length <= 4) S.picks[c.k] = c.m.map(function (m, i) { return i; });
+  }
   function resetChain(k) {
     var n = CH[k] && CH[k].evo;
     while (n && CH[n]) { delete S.rev[n]; delete S.hp[n]; delete S.last[n]; S.picks[n] = []; n = CH[n].evo; }
@@ -761,7 +764,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     if (mode === 'view') return '<article class="mv" data-t="' + m.t + '">' + inner + '</article>';
     if (mode === 'pool') {
       var on = picks.indexOf(i) >= 0;
-      var blocked = !on && othersData().some(function (o) { return o.d && !o.d.hidden && o.d.picks.some(function (p) { return p.n === m.n; }); }), pl = picksLocked();
+      var blocked = !on && m.n !== EVO_N && othersData().some(function (o) { return o.d && !o.d.hidden && o.d.picks.some(function (p) { return p.n === m.n; }); }), pl = picksLocked();
       return '<button type="button" class="mv" data-t="' + m.t + '" data-act="pick" data-i="' + i + '" aria-pressed="' + on + '"' + (blocked || pl ? ' disabled' : '') + '>' + inner +
         '<span class="lockbadge" style="color:var(--muted)">' + (pl ? (on ? '已上場（已鎖定）' : '已鎖定') : blocked ? '隊友已選，無法選' : on ? '已上場，點一下移除' : '點一下放上場') + '</span></button>';
     }
@@ -868,6 +871,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     }
     if (act === 'ready') { netSend({ t: 'ready', v: b.getAttribute('data-v') === '1' }); return; }
     if (act === 'reset' || act === 'swap' || act === 'endturn' || act === 'start' || act === 'again') { netSend({ t: act }); return; }
+    if (act === 'target') { netSend({ t: 'target', s: b.getAttribute('data-s') }); return; }
     if ((act === 'use' || act === 'clearlast') && mySlot() && room) { var ub = useBlock(act); if (ub) { say(ub); return; } }
     if ((act === 'pick' || act === 'clearpicks') && picksLocked()) { say('已鎖定，不能更改場上招式。'); return; }
     if (act === 'devolve' && devoBlocked()) { say('預備或對戰中不能退回進化前。'); return; }
@@ -880,6 +884,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
         while (n && CH[n]) { if (n === S.ch) inChain = true; n = CH[n].evo; }
         if (!inChain) resetChain(b.k);
       });
+      autoPick(CH[S.ch]);
     }
     else if (act === 'pick') {
       var at = picks.indexOf(i);
@@ -898,6 +903,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       delete S.rev[c.k]; delete S.hp[c.k]; delete S.last[c.k]; S.picks[c.k] = [];
       S.ch = pre.k;
       if (!pre.hid) resetChain(pre.k);
+      autoPick(pre);
       save();
       say('已退回 ' + pre.tw + '。');
       return;
@@ -907,6 +913,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       S.hp[nx.k] = Math.max(0, nx.hp - lost);
       S.rev[nx.k] = true;
       S.ch = nx.k;
+      autoPick(nx);
       save();
       say('已進化成 ' + nx.tw + '，沿用已受的 ' + lost + ' 傷害，HP ' + S.hp[nx.k] + '。');
       return;
@@ -929,6 +936,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   function rootOf(k) { var pre = CHARS.filter(function (x) { return x.evo === k; })[0]; return pre ? rootOf(pre.k) : k; }
   function revealTo(k) { var pre = CHARS.filter(function (x) { return x.evo === k; })[0]; if (pre) { S.rev[k] = true; revealTo(pre.k); } }
   var SL = ['A', 'B', 'C', 'D'];
+  var EVO_N = '進化チャンス！';
   function mySlot() { return SL.indexOf(net.role) >= 0 ? net.role : null; }
   function activeSlots() { return SL.slice(0, (room && room.n) || 2); }
   function isPlayerRole(r) { return SL.indexOf(r) >= 0; }
@@ -1017,6 +1025,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var r = JSON.parse(JSON.stringify(room));
     delete r.seatPid;
     if (isPlayerRole(role)) {
+      if (r.target && role !== r.target && role !== r.turn) { r.target = null; r.hit = null; }
       SL.forEach(function (k) {
         var p = r.players[k];
         if (k !== role && p && !(room.team && teamOf(k) === teamOf(role))) { p.pn = p.picks.length; p.picks = []; p.last = null; p.hidden = true; }
@@ -1028,9 +1037,29 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     net.conns.forEach(function (e) { try { if (e.conn.open) e.conn.send({ t: 'state', room: snapFor(e.role) }); } catch (x) {} });
     fromRoom(); render();
   }
+  function enemiesOf(slot) {
+    return activeSlots().filter(function (k) { var p = room.players[k]; return k !== slot && p && p.hp > 0 && (!room.team || teamOf(k) !== teamOf(slot)); });
+  }
+  var hpLock = {};
+  function clearHit() {
+    var h = room.hit; room.hit = null; if (!h) return;
+    var p = room.players[h.s]; if (!p) return;
+    var nv = Math.min(999, p.hp + h.amt);
+    if (nv !== p.hp) { pushLog(h.s, p.hp, nv, '取消傷害'); p.hp = nv; hpLock[h.s] = Date.now(); }
+  }
+  function applyHit(mv, from, tk) {
+    clearHit();
+    var tp = room.players[tk]; room.target = tk;
+    if (!mv || mv.d == null || !tp) return;
+    var weak = !!(mv.t && tp.w && mv.t === tp.w), want = (+mv.d || 0) + (weak ? 20 : 0), nv = Math.max(0, tp.hp - want);
+    room.hit = { s: tk, amt: tp.hp - nv, dmg: +mv.d || 0, weak: weak };
+    if (nv !== tp.hp) { pushLog(tk, tp.hp, nv, '選手 ' + from + ' 的招式' + (weak ? '（弱點）' : '')); tp.hp = nv; hpLock[tk] = Date.now(); }
+    checkOut();
+  }
+  function moveOf(p) { var c = CH[p.ch]; return c && p.last ? c.m.filter(function (m) { return m.n === p.last; })[0] : null; }
   function seated() { return activeSlots().filter(function (k) { return room.players[k]; }); }
   function resetPhase() {
-    room.phase = 'setup'; room.order = []; room.turn = null; room.used = false; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
+    room.phase = 'setup'; room.order = []; room.turn = null; room.used = false; room.target = null; room.needT = false; room.hit = null; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
     SL.forEach(function (k) {
       var p = room.players[k]; if (!p) return;
       if (CH[p.ch] && CH[p.ch].hid) { var rc = CH[rootOf(p.ch)], was = p.off; room.players[k] = p = dataFor(rc, [], null, rc.hp == null ? 120 : rc.hp); p.off = was; }
@@ -1041,7 +1070,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var o = room.order, i = o.indexOf(room.turn);
     for (var n = 1; n <= o.length; n++) {
       var k = o[(i + n) % o.length], p = room.players[k];
-      if (p && p.hp > 0) { room.turn = k; room.used = false; return; }
+      if (p && p.hp > 0) { room.turn = k; room.used = false; room.target = null; room.needT = false; room.hit = null; return; }
     }
   }
   function checkOut() {
@@ -1072,13 +1101,14 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       sl = [];
       for (var q = 0; q < 2; q++) { if (f[0][q]) sl.push(f[0][q]); if (f[1][q]) sl.push(f[1][q]); }
     }
-    room.phase = 'play'; room.order = sl; room.turn = sl[0]; room.used = false; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
+    room.phase = 'play'; room.order = sl; room.turn = sl[0]; room.used = false; room.target = null; room.needT = false; room.hit = null; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
     sl.forEach(function (k) { var p = room.players[k]; p.fixed = true; if (p.hp !== (p.max || 120)) { pushLog(k, p.hp, p.max || 120, '開局'); p.hp = p.max || 120; } });
     checkOut();
   }
   function canCtl(e) { return e.role === 'ref' || room.refs === 0; }
   function hostRecv(e, m) {
     if (m.t === 'sync' && isPlayerRole(e.role)) hostSync(e.role, m.d);
+    else if (m.t === 'target' && room.phase === 'play' && !room.over && room.used && room.needT && e.role === room.turn && enemiesOf(e.role).indexOf(m.s) >= 0) { applyHit(moveOf(room.players[room.turn]), room.turn, m.s); broadcast(); }
     else if (m.t === 'bye' && isPlayerRole(e.role)) { freeSeat(e.role); e.gone = true; broadcast(); }
     else if (m.t === 'hp') hostHp(m.s, m.v, e.role);
     else if (m.t === 'ready' && isPlayerRole(e.role)) {
@@ -1093,8 +1123,8 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       var okT = !room.team || (sd.some(function (k) { return teamOf(k) === 1; }) && sd.some(function (k) { return teamOf(k) === 2; }));
       if (sd.length >= 2 && okT && sd.every(function (k) { return room.players[k].ready; })) { startBattle(); broadcast(); }
     }
-    else if (m.t === 'endturn' && room.phase === 'play' && !room.over && (e.role === room.turn || e.role === 'ref' || (room.players[room.turn] && room.players[room.turn].off))) { nextTurn(); broadcast(); }
-    else if (m.t === 'again' && room.phase === 'play' && !room.over && room.used && e.role === room.turn && room.players[room.turn] && room.players[room.turn].last === '進化チャンス！') { room.used = false; broadcast(); }
+    else if (m.t === 'endturn' && room.phase === 'play' && !room.over && !(room.needT && !room.target && e.role !== 'ref' && room.used) && (e.role === room.turn || e.role === 'ref' || (room.players[room.turn] && room.players[room.turn].off))) { nextTurn(); broadcast(); }
+    else if (m.t === 'again' && room.phase === 'play' && !room.over && room.used && e.role === room.turn && room.players[room.turn] && room.players[room.turn].last === '進化チャンス！') { room.used = false; room.target = null; room.needT = false; room.hit = null; broadcast(); }
     else if (m.t === 'swap' && room.phase === 'play' && canCtl(e)) {
       if (room.order.length === 2) room.order.reverse(); else room.order.push(room.order.shift());
       broadcast();
@@ -1120,17 +1150,25 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
         fixed = false;
       } else if (cur.fixed) d.picks = cur.picks;
     }
-    var taken = {}; os.forEach(function (o) { o.picks.forEach(function (p) { taken[p.n] = 1; }); });
+    var taken = {}; os.forEach(function (o) { o.picks.forEach(function (p) { if (p.n !== EVO_N) taken[p.n] = 1; }); });
     d.picks = d.picks.filter(function (p) { return !taken[p.n]; }).slice(0, 4);
     if (d.last && !d.picks.some(function (p) { return p.n === d.last; })) d.last = null;
     var prevLast = cur ? cur.last : null;
     if (room.phase !== 'play') d.last = null;
     else if (d.last !== prevLast) {
-      if (d.last) { if (room.turn !== slot || room.used || room.over) d.last = prevLast; else room.used = true; }
+      if (d.last) {
+        if (room.turn !== slot || room.used || room.over) d.last = prevLast;
+        else {
+          room.used = true; var mv0 = moveOf(d), en0 = enemiesOf(slot);
+          room.needT = !!(mv0 && mv0.d != null && en0.length > 0); room.target = null;
+          if (room.needT && en0.length === 1) { room.players[slot] = room.players[slot] || d; applyHit(mv0, slot, en0[0]); }
+        }
+      }
       else if (room.turn !== slot || room.over) d.last = prevLast;
-      else room.used = false;
+      else { clearHit(); room.used = false; room.target = null; room.needT = false; room.hit = null; }
     }
     d.hp = Math.max(0, Math.min(999, Math.round(+d.hp || 0)));
+    if (cur && hpLock[slot] && Date.now() - hpLock[slot] < 1500) d.hp = cur.hp;
     d.ready = ready; d.off = false;
     d.fixed = room.phase === 'play' && (fixed || d.picks.length === 4);
     if (cur && cur.hp !== d.hp) pushLog(slot, cur.hp, d.hp, '選手');
@@ -1195,7 +1233,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     p.on('open', function () {
       done = true;
       net.host = true; net.code = code; net.role = role === 'ref' ? 'ref' : 'A'; net.conns = [];
-      room = { code: code, n: n === 4 ? 4 : 2, team: n === 4 && mode === 'team', winnerTeam: null, phase: 'setup', order: [], turn: null, used: false, out: [], over: false, winner: null, players: { A: null, B: null, C: null, D: null }, seats: { A: role !== 'ref', B: false, C: false, D: false }, seatPid: {}, refs: role === 'ref' ? 1 : 0, log: [] };
+      room = { code: code, target: null, needT: false, n: n === 4 ? 4 : 2, team: n === 4 && mode === 'team', winnerTeam: null, phase: 'setup', order: [], turn: null, used: false, out: [], over: false, winner: null, players: { A: null, B: null, C: null, D: null }, seats: { A: role !== 'ref', B: false, C: false, D: false }, seatPid: {}, refs: role === 'ref' ? 1 : 0, log: [] };
       netStatus = ''; roomOpen = true; render(); netSync();
     });
     p.on('connection', function (c) { if (room) hostConn(c); });
@@ -1239,7 +1277,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   function devoBlocked() { var p = myP(); return !!p && (room.phase === 'play' || p.ready); }
   function endTurnHTML() {
     var s = mySlot(); if (!s || !room || room.phase !== 'play' || room.over || room.turn !== s) return '';
-    return '<button type="button" class="btn prim endt" data-act="endturn">回合結束</button>';
+    return '<button type="button" class="btn prim endt" data-act="endturn"' + (room.used && room.needT && !room.target ? ' disabled' : '') + '>回合結束</button>';
   }
   function phaseHTML() {
     var s = mySlot(), p = myP(); if (!s || !room || !p) return '';
@@ -1255,9 +1293,17 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     else if (p.hp <= 0) st = '<span class="badge">已淘汰</span> 等待對戰結束';
     else if (room.turn === s) st = '<span class="badge go">輪到你</span> ' + (room.used ? '已出招，結束後換下一位' : '請出招');
     else st = '<span class="badge">等待中</span> 輪到 <b>' + tagOf(room.turn) + '選手 ' + room.turn + '</b>';
+    if (room.target === s && room.turn !== s) st += ' <span class="badge go">你被選為目標</span>' + (room.hit && room.hit.s === s ? ' 受到 <b>' + room.hit.amt + '</b> 點傷害' + (room.hit.weak ? '（弱點）' : '') : '');
+    var tg = '';
+    if (room.turn === s && !room.over && room.used && room.needT) {
+      var en = activeSlots().filter(function (k) { var q = room.players[k]; return k !== s && q && q.hp > 0 && (!room.team || teamOf(k) !== teamOf(s)); });
+      if (en.length > 1) tg = '<div class="phase"><span>對誰造成傷害？</span><span class="refctl">' + en.map(function (k) {
+        return '<button type="button" class="btn' + (room.target === k ? ' prim' : '') + '" data-act="target" data-s="' + k + '" aria-pressed="' + (room.target === k) + '">' + tagOf(k) + '選手 ' + k + '・' + esc(room.players[k].tw) + '</button>';
+      }).join('') + '</span></div>';
+    }
     return '<div class="phase"><span>' + st + ' ・ 你是 <b>' + ord + '</b></span>' +
       (room.turn === s && !room.over && room.used && p.last === '進化チャンス！' ? '<button type="button" class="btn big" data-act="again">角色骰成功：再來一回合</button>' : '') +
-      (room.refs === 0 ? '<button type="button" class="btn" data-act="reset">重新預備</button>' : '') + '</div>';
+      (room.refs === 0 ? '<button type="button" class="btn" data-act="reset">重新預備</button>' : '') + '</div>' + tg;
   }
   function oppHTML() {
     var s = mySlot(); if (!s) return '';
@@ -1314,7 +1360,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       if (p.off) mv = '離線，可按「結束當前回合」跳過';
       else if (!playing) mv = p.ready ? '已預備' : '準備中';
       else if (p.hp <= 0) mv = '已淘汰';
-      else if (room.turn === x.s && !room.over) mv = '<b>出手中</b>　當前技能：' + (room.used && lastZh(p) ? '<b>' + esc(lastZh(p)) + '</b>' : '尚未出招');
+      else if (room.turn === x.s && !room.over) mv = '<b>出手中</b>　當前技能：' + (room.used && lastZh(p) ? '<b>' + esc(lastZh(p)) + '</b>' + (room.target ? '　→ 目標 <b>' + tagOf(room.target) + '選手 ' + room.target + '・' + esc(room.players[room.target].tw) + '</b>' + (room.hit ? '　<b>−' + room.hit.amt + '</b>' + (room.hit.weak ? '（含弱點 +20）' : '') : '') : room.needT ? '　→ 尚未選目標' : '') : '尚未出招');
       else mv = '上次技能：' + (lastZh(p) ? esc(lastZh(p)) : '—');
       return '<div class="brow' + (playing && room.turn === x.s && !room.over ? ' turn' : '') + (p.hp <= 0 ? ' out' : '') + '"><span class="rk">' + x.r + '</span>' +
         '<span class="who">' + tagOf(x.s) + '選手 ' + x.s + '・' + esc(p.tw) + '</span><span class="hpn">' + p.hp + '<small style="font-weight:500;color:var(--muted)"> / ' + (p.max || 120) + '</small></span>' +
