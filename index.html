@@ -260,6 +260,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
 .meter { height: 8px; border-radius: 99px; background: var(--surface2); overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--t-grass); }
 .meter i.mid { background: var(--t-elec); } .meter i.low { background: var(--t-fire); }
+.grpbtn { display: inline-flex; align-items: center; gap: 8px; text-align: left; height: auto; padding: 8px 12px; flex-wrap: wrap; }
 .wkbtn { min-height: 44px; font-weight: 800; }
 .wkbtn[aria-pressed="true"] { background: var(--warn); color: var(--bg); border-color: var(--warn); }
 .hpbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; }
@@ -414,7 +415,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
         })) : 0,
         g: f[5] ? f[5].split('/').map(function (g) {
           var p = g.split(':');
-          return { dirs: p[0].split(''), e: p[1].split('&').map(fx) };
+          return { dirs: p[0].split(''), e: p[1].split('&').map(fx), r: p[1].split('&') };
         }) : [],
         s: f[6] || ''
       };
@@ -875,7 +876,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     if (act === 'ready') { netSend({ t: 'ready', v: b.getAttribute('data-v') === '1' }); return; }
     if (act === 'reset' || act === 'swap' || act === 'endturn' || act === 'start' || act === 'again') { netSend({ t: act }); return; }
     if (act === 'result') { netSend({ t: 'result', v: b.getAttribute('data-v') }); return; }
-    if (act === 'bonus') { netSend({ t: 'bonus' }); return; }
+    if (act === 'group') { netSend({ t: 'group', i: +b.getAttribute('data-i') }); return; }
     if (act === 'target') { netSend({ t: 'target', s: b.getAttribute('data-s') }); return; }
     if ((act === 'use' || act === 'clearlast') && mySlot() && room) { var ub = useBlock(act); if (ub) { say(ub); return; } }
     if ((act === 'pick' || act === 'clearpicks') && picksLocked()) { say('已鎖定，不能更改場上招式。'); return; }
@@ -1046,32 +1047,47 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     return activeSlots().filter(function (k) { var p = room.players[k]; return k !== slot && p && p.hp > 0 && (!room.team || teamOf(k) !== teamOf(slot)); });
   }
   var hpLock = {};
+  function chg(k, delta, why) {
+    var p = room.players[k]; if (!p || !delta) return 0;
+    var nv = p.hp + delta;
+    if (delta > 0) nv = Math.min(nv, Math.max(p.hp, p.max || 120)); else nv = Math.max(0, nv);
+    nv = Math.min(999, nv);
+    var a = nv - p.hp; if (!a) return 0;
+    room.fx.push({ s: k, d: a }); pushLog(k, p.hp, nv, why); p.hp = nv; hpLock[k] = Date.now();
+    return a;
+  }
   function clearHit() {
-    var h = room.hit; room.hit = null; if (!h) return;
-    var p = room.players[h.s]; if (!p) return;
-    var nv = Math.min(999, p.hp + h.amt);
-    if (nv !== p.hp) { pushLog(h.s, p.hp, nv, '取消傷害'); p.hp = nv; hpLock[h.s] = Date.now(); }
+    (room.fx || []).slice().reverse().forEach(function (f) {
+      var p = room.players[f.s]; if (!p) return;
+      var nv = Math.max(0, Math.min(999, p.hp - f.d));
+      if (nv !== p.hp) { pushLog(f.s, p.hp, nv, '取消'); p.hp = nv; hpLock[f.s] = Date.now(); }
+    });
+    room.fx = []; room.hit = null; room.grp = null;
   }
   function hitBase(mv, from) {
     var tk = room.target, tp = room.players[tk];
     if (!mv || mv.d == null || !tp) return;
-    var weak = !!(mv.t && tp.w && mv.t === tp.w), want = (+mv.d || 0) + (weak ? 20 : 0), nv = Math.max(0, tp.hp - want);
-    room.hit = { s: tk, amt: tp.hp - nv, dmg: +mv.d || 0, weak: weak, bonus: 0 };
-    if (nv !== tp.hp) { pushLog(tk, tp.hp, nv, '選手 ' + from + ' 的招式' + (weak ? '（弱點）' : '')); tp.hp = nv; hpLock[tk] = Date.now(); }
+    var weak = !!(mv.t && tp.w && mv.t === tp.w), a = chg(tk, -((+mv.d || 0) + (weak ? 20 : 0)), '選手 ' + from + ' 的招式' + (weak ? '（弱點）' : ''));
+    room.hit = { s: tk, amt: -a, dmg: +mv.d || 0, weak: weak, bonus: 0 };
     checkOut();
   }
-  function hitBonus(mv, from) {
-    var h = room.hit, tp = h && room.players[h.s];
-    if (!tp || !mv || !mv.bn || h.bonus) return;
-    var nv = Math.max(0, tp.hp - mv.bn), got = tp.hp - nv;
-    h.bonus = mv.bn; h.amt += got;
-    if (nv !== tp.hp) { pushLog(h.s, tp.hp, nv, '選手 ' + from + ' 角色骰成功追加'); tp.hp = nv; hpLock[h.s] = Date.now(); }
+  function applyGroup(mv, from, i) {
+    var g = mv && mv.g[i]; if (!g || room.grp) return;
+    var auto = [], manual = [];
+    g.r.forEach(function (t, j) {
+      var mm = /^([+SHh])(\d+)$/.exec(t), n = mm ? +mm[2] : 0, txt = g.e[j];
+      if (mm && mm[1] === '+' && room.hit) { var a = chg(room.hit.s, -n, '選手 ' + from + ' 角色骰成功追加'); room.hit.amt += -a; room.hit.bonus += -a; auto.push(txt); }
+      else if (mm && mm[1] === 'S') { chg(from, -n, '選手 ' + from + ' 自傷'); auto.push(txt); }
+      else if (mm && (mm[1] === 'H' || mm[1] === 'h')) { chg(from, n, '選手 ' + from + ' 回復'); auto.push(txt); }
+      else manual.push(txt);
+    });
+    room.grp = { i: i, auto: auto, manual: manual };
     checkOut();
   }
   function moveOf(p) { var c = CH[p.ch]; return c && p.last ? c.m.filter(function (m) { return m.n === p.last; })[0] : null; }
   function seated() { return activeSlots().filter(function (k) { return room.players[k]; }); }
   function resetPhase() {
-    room.phase = 'setup'; room.order = []; room.turn = null; room.used = false; room.target = null; room.needT = false; room.hit = null; room.res = null; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
+    room.phase = 'setup'; room.order = []; room.turn = null; room.used = false; room.target = null; room.needT = false; room.needR = false; room.hit = null; room.res = null; room.fx = []; room.grp = null; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
     SL.forEach(function (k) {
       var p = room.players[k]; if (!p) return;
       if (CH[p.ch] && CH[p.ch].hid) { var rc = CH[rootOf(p.ch)], was = p.off; room.players[k] = p = dataFor(rc, [], null, rc.hp == null ? 120 : rc.hp); p.off = was; }
@@ -1082,7 +1098,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var o = room.order, i = o.indexOf(room.turn);
     for (var n = 1; n <= o.length; n++) {
       var k = o[(i + n) % o.length], p = room.players[k];
-      if (p && p.hp > 0) { room.turn = k; room.used = false; room.target = null; room.needT = false; room.hit = null; room.res = null; return; }
+      if (p && p.hp > 0) { room.turn = k; room.used = false; room.target = null; room.needT = false; room.needR = false; room.hit = null; room.res = null; room.fx = []; room.grp = null; return; }
     }
   }
   function checkOut() {
@@ -1113,7 +1129,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       sl = [];
       for (var q = 0; q < 2; q++) { if (f[0][q]) sl.push(f[0][q]); if (f[1][q]) sl.push(f[1][q]); }
     }
-    room.phase = 'play'; room.order = sl; room.turn = sl[0]; room.used = false; room.target = null; room.needT = false; room.hit = null; room.res = null; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
+    room.phase = 'play'; room.order = sl; room.turn = sl[0]; room.used = false; room.target = null; room.needT = false; room.needR = false; room.hit = null; room.res = null; room.fx = []; room.grp = null; room.out = []; room.over = false; room.winner = null; room.winnerTeam = null;
     sl.forEach(function (k) { var p = room.players[k]; p.fixed = true; if (p.hp !== (p.max || 120)) { pushLog(k, p.hp, p.max || 120, '開局'); p.hp = p.max || 120; } });
     checkOut();
   }
@@ -1121,11 +1137,11 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   function hostRecv(e, m) {
     if (m.t === 'sync' && isPlayerRole(e.role)) hostSync(e.role, m.d);
     else if (m.t === 'target' && room.phase === 'play' && !room.over && room.used && room.needT && e.role === room.turn && enemiesOf(e.role).indexOf(m.s) >= 0 && !room.res) { room.target = m.s; broadcast(); }
-    else if (m.t === 'result' && room.phase === 'play' && !room.over && room.used && room.needT && room.target && !room.res && e.role === room.turn) {
-      if (m.v === 'ok') { room.res = 'ok'; hitBase(moveOf(room.players[room.turn]), room.turn); } else room.res = 'fail';
+    else if (m.t === 'result' && room.phase === 'play' && !room.over && room.used && room.needR && (!room.needT || room.target) && !room.res && e.role === room.turn) {
+      if (m.v === 'ok') { room.res = 'ok'; if (room.needT) hitBase(moveOf(room.players[room.turn]), room.turn); } else room.res = 'fail';
       broadcast();
     }
-    else if (m.t === 'bonus' && room.phase === 'play' && !room.over && room.res === 'ok' && e.role === room.turn) { hitBonus(moveOf(room.players[room.turn]), room.turn); broadcast(); }
+    else if (m.t === 'group' && room.phase === 'play' && !room.over && room.res === 'ok' && e.role === room.turn) { applyGroup(moveOf(room.players[room.turn]), room.turn, +m.i); broadcast(); }
     else if (m.t === 'bye' && isPlayerRole(e.role)) { freeSeat(e.role); e.gone = true; broadcast(); }
     else if (m.t === 'hp') hostHp(m.s, m.v, e.role);
     else if (m.t === 'ready' && isPlayerRole(e.role)) {
@@ -1140,8 +1156,8 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       var okT = !room.team || (sd.some(function (k) { return teamOf(k) === 1; }) && sd.some(function (k) { return teamOf(k) === 2; }));
       if (sd.length >= 2 && okT && sd.every(function (k) { return room.players[k].ready; })) { startBattle(); broadcast(); }
     }
-    else if (m.t === 'endturn' && room.phase === 'play' && !room.over && !(room.needT && !room.res && e.role !== 'ref' && room.used) && (e.role === room.turn || e.role === 'ref' || (room.players[room.turn] && room.players[room.turn].off))) { nextTurn(); broadcast(); }
-    else if (m.t === 'again' && room.phase === 'play' && !room.over && room.used && e.role === room.turn && room.players[room.turn] && room.players[room.turn].last === '進化チャンス！') { room.used = false; room.target = null; room.needT = false; room.hit = null; room.res = null; broadcast(); }
+    else if (m.t === 'endturn' && room.phase === 'play' && !room.over && !(room.needR && !room.res && e.role !== 'ref' && room.used) && (e.role === room.turn || e.role === 'ref' || (room.players[room.turn] && room.players[room.turn].off))) { nextTurn(); broadcast(); }
+    else if (m.t === 'again' && room.phase === 'play' && !room.over && room.used && e.role === room.turn && room.players[room.turn] && room.players[room.turn].last === '進化チャンス！') { room.used = false; room.target = null; room.needT = false; room.needR = false; room.hit = null; room.res = null; room.fx = []; room.grp = null; broadcast(); }
     else if (m.t === 'swap' && room.phase === 'play' && canCtl(e)) {
       if (room.order.length === 2) room.order.reverse(); else room.order.push(room.order.shift());
       broadcast();
@@ -1177,11 +1193,11 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
         if (room.turn !== slot || room.used || room.over) d.last = prevLast;
         else {
           room.used = true; room.res = null; var mv0 = moveOf(d), en0 = enemiesOf(slot);
-          room.needT = !!(mv0 && mv0.d != null && en0.length > 0); room.target = room.needT && en0.length === 1 ? en0[0] : null; room.res = null;
+          room.needT = !!(mv0 && mv0.d != null && en0.length > 0); room.needR = !!(mv0 && (mv0.d != null || mv0.g.length > 0)); room.target = room.needT && en0.length === 1 ? en0[0] : null; room.res = null; room.fx = []; room.grp = null;
         }
       }
       else if (room.turn !== slot || room.over) d.last = prevLast;
-      else { clearHit(); room.used = false; room.target = null; room.needT = false; room.hit = null; room.res = null; }
+      else { clearHit(); room.used = false; room.target = null; room.needT = false; room.needR = false; room.hit = null; room.res = null; room.fx = []; room.grp = null; }
     }
     d.hp = Math.max(0, Math.min(999, Math.round(+d.hp || 0)));
     if (cur && hpLock[slot] && Date.now() - hpLock[slot] < 1500) d.hp = cur.hp;
@@ -1249,7 +1265,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     p.on('open', function () {
       done = true;
       net.host = true; net.code = code; net.role = role === 'ref' ? 'ref' : 'A'; net.conns = [];
-      room = { code: code, target: null, needT: false, n: n === 4 ? 4 : 2, team: n === 4 && mode === 'team', winnerTeam: null, phase: 'setup', order: [], turn: null, used: false, out: [], over: false, winner: null, players: { A: null, B: null, C: null, D: null }, seats: { A: role !== 'ref', B: false, C: false, D: false }, seatPid: {}, refs: role === 'ref' ? 1 : 0, log: [] };
+      room = { code: code, target: null, needT: false, needR: false, fx: [], grp: null, n: n === 4 ? 4 : 2, team: n === 4 && mode === 'team', winnerTeam: null, phase: 'setup', order: [], turn: null, used: false, out: [], over: false, winner: null, players: { A: null, B: null, C: null, D: null }, seats: { A: role !== 'ref', B: false, C: false, D: false }, seatPid: {}, refs: role === 'ref' ? 1 : 0, log: [] };
       netStatus = ''; roomOpen = true; render(); netSync();
     });
     p.on('connection', function (c) { if (room) hostConn(c); });
@@ -1293,7 +1309,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
   function devoBlocked() { var p = myP(); return !!p && (room.phase === 'play' || p.ready); }
   function endTurnHTML() {
     var s = mySlot(); if (!s || !room || room.phase !== 'play' || room.over || room.turn !== s) return '';
-    return '<button type="button" class="btn prim endt" data-act="endturn"' + (room.used && room.needT && !room.res ? ' disabled' : '') + '>回合結束</button>';
+    return '<button type="button" class="btn prim endt" data-act="endturn"' + (room.used && room.needR && !room.res ? ' disabled' : '') + '>回合結束</button>';
   }
   function phaseHTML() {
     var s = mySlot(), p = myP(); if (!s || !room || !p) return '';
@@ -1311,15 +1327,20 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     else st = '<span class="badge">等待中</span> 輪到 <b>' + tagOf(room.turn) + '選手 ' + room.turn + '</b>';
     if (room.target === s && room.turn !== s) st += ' <span class="badge go">你被選為目標</span>' + (room.hit && room.hit.s === s ? ' 受到 <b>' + room.hit.amt + '</b> 點傷害' + (room.hit.weak ? '（弱點）' : '') : '');
     var tg = '';
-    if (room.turn === s && !room.over && room.used && room.needT) {
+    if (room.turn === s && !room.over && room.used && room.needR) {
       var en = activeSlots().filter(function (k) { var q = room.players[k]; return k !== s && q && q.hp > 0 && (!room.team || teamOf(k) !== teamOf(s)); });
       var mvn = moveOf(p);
-      if (en.length > 1 && !room.res) tg += '<div class="phase"><span>對誰造成傷害？</span><span class="refctl">' + en.map(function (k) {
+      if (room.needT && en.length > 1 && !room.res) tg += '<div class="phase"><span>對誰造成傷害？</span><span class="refctl">' + en.map(function (k) {
         return '<button type="button" class="btn' + (room.target === k ? ' prim' : '') + '" data-act="target" data-s="' + k + '" aria-pressed="' + (room.target === k) + '">' + tagOf(k) + '選手 ' + k + '・' + esc(room.players[k].tw) + '</button>';
       }).join('') + '</span></div>';
-      if (room.target && !room.res) tg += '<div class="phase"><span>對 <b>選手 ' + room.target + '</b> 使用「' + esc(lastZh(p)) + '」，這招成功了嗎？</span><span class="refctl"><button type="button" class="btn prim big" data-act="result" data-v="ok">技能成功</button><button type="button" class="btn big" data-act="result" data-v="fail">技能失敗</button></span></div>';
-      if (room.res === 'ok') tg += '<div class="phase"><span>技能成功，已扣 <b>' + (room.hit ? room.hit.amt : 0) + '</b> 傷害' + (room.hit && room.hit.weak ? '（含弱點）' : '') + '</span>' +
-        (mvn && mvn.bn ? (room.hit && room.hit.bonus ? '<span class="badge go">角色骰成功 已追加 ' + room.hit.bonus + '</span>' : '<button type="button" class="btn big" data-act="bonus">角色骰子成功 +' + mvn.bn + '</button>') : '') + '</div>';
+      if (!room.res && (!room.needT || room.target)) tg += '<div class="phase"><span>' + (room.needT ? '對 <b>選手 ' + room.target + '</b> ' : '') + '使用「' + esc(lastZh(p)) + '」，這招成功了嗎？</span><span class="refctl"><button type="button" class="btn prim big" data-act="result" data-v="ok">技能成功</button><button type="button" class="btn big" data-act="result" data-v="fail">技能失敗</button></span></div>';
+      if (room.res === 'ok') {
+        tg += '<div class="phase"><span>技能成功' + (room.hit ? '，已扣 <b>' + room.hit.amt + '</b> 傷害' + (room.hit.weak ? '（含弱點）' : '') : '') + '</span></div>';
+        if (mvn && mvn.g.length && !room.grp) tg += '<div class="phase"><span>角色骰子結果？</span><span class="refctl">' + mvn.g.map(function (g, gi) {
+          return '<button type="button" class="btn big grpbtn" data-act="group" data-i="' + gi + '"><span class="dirs">' + g.dirs.map(function (d) { return '<i class="dir" role="img" aria-label="' + d + '"><img src="' + DIRIMG[d] + '" alt="' + d + '"></i>'; }).join('') + '</span> 成功：' + dirIn(g.e.join('；')) + '</button>';
+        }).join('') + '</span></div>';
+        if (room.grp) tg += '<div class="phase"><span><span class="badge go">角色骰子成功</span> ' + room.grp.auto.map(function (t) { return dirIn(t) + '（已套用）'; }).concat(room.grp.manual.map(function (t) { return dirIn(t) + '（請手動處理）'; })).join('；') + '</span></div>';
+      }
       if (room.res === 'fail') tg += '<div class="phase"><span>技能失敗，不扣血。可按「回合結束」。</span></div>';
     }
     return '<div class="phase"><span>' + st + ' ・ 你是 <b>' + ord + '</b></span>' +
@@ -1381,7 +1402,23 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       if (p.off) mv = '離線，可按「結束當前回合」跳過';
       else if (!playing) mv = p.ready ? '已預備' : '準備中';
       else if (p.hp <= 0) mv = '已淘汰';
-      else if (room.turn === x.s && !room.over) mv = '<b>出手中</b>　當前技能：' + (room.used && lastZh(p) ? '<b>' + esc(lastZh(p)) + '</b>' + (room.target ? '　→ 目標 <b>' + tagOf(room.target) + '選手 ' + room.target + '・' + esc(room.players[room.target].tw) + '</b>' + (room.res === 'fail' ? '　<b>技能失敗</b>' : room.hit ? '　<b>−' + room.hit.amt + '</b>' + (room.hit.weak ? '（含弱點 +20）' : '') + (room.hit.bonus ? '（含角色骰 +' + room.hit.bonus + '）' : '') : '　待判定') : room.needT ? '　→ 尚未選目標' : '') : '尚未出招');
+      else if (room.turn === x.s && !room.over) {
+        mv = '<b>出手中</b>　當前技能：';
+        if (!(room.used && lastZh(p))) mv += '尚未出招';
+        else {
+          mv += '<b>' + esc(lastZh(p)) + '</b>';
+          if (room.target) mv += '　→ 目標 <b>' + tagOf(room.target) + '選手 ' + room.target + '・' + esc(room.players[room.target].tw) + '</b>';
+          else if (room.needT) mv += '　→ 尚未選目標';
+          if (room.needR) {
+            if (room.res === 'fail') mv += '　<b>技能失敗</b>';
+            else if (room.res === 'ok') {
+              mv += '　<b>技能成功</b>' + (room.hit ? '　<b>−' + room.hit.amt + '</b>' + (room.hit.weak ? '（含弱點 +20）' : '') + (room.hit.bonus ? '（含角色骰 +' + room.hit.bonus + '）' : '') : '');
+              if (room.grp) mv += '　角色骰成功：' + room.grp.auto.concat(room.grp.manual.map(function (t) { return t + '（待手動）'; })).map(dirIn).join('；');
+              else if (CH[p.ch] && moveOf(p) && moveOf(p).g.length) mv += '　等待角色骰結果';
+            } else mv += '　待判定';
+          }
+        }
+      }
       else mv = '上次技能：' + (lastZh(p) ? esc(lastZh(p)) : '—');
       return '<div class="brow' + (playing && room.turn === x.s && !room.over ? ' turn' : '') + (p.hp <= 0 ? ' out' : '') + '"><span class="rk">' + x.r + '</span>' +
         '<span class="who">' + tagOf(x.s) + '選手 ' + x.s + '・' + esc(p.tw) + '</span><span class="hpn">' + p.hp + '<small style="font-weight:500;color:var(--muted)"> / ' + (p.max || 120) + '</small></span>' +
