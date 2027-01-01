@@ -1490,14 +1490,8 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var pct = Math.max(0, Math.min(100, Math.round(p.hp / (p.max || 120) * 100)));
     h += ' ・ ' + esc(p.tw) + ' <span class="en" data-t="' + esc(p.t) + '">' + esc(p.t) + '</span>' + (p.w ? ' <span style="font-size:.8rem;font-weight:500;color:var(--muted)">弱點</span> <span class="en" data-t="' + esc(p.w) + '">' + esc(p.w) + '</span>' : '') + (room.phase === 'play' && room.turn === s && !room.over ? ' <span class="badge go">輪到</span>' : '') + '</h3>';
     h += '<div class="hpbig">' + p.hp + ' <small>/ ' + (p.max || 120) + '</small></div><div class="meter"><i class="' + (pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '') + '" style="width:' + pct + '%"></i></div>';
-    var pc = CH[p.ch];
-    h += '<div class="refmoves">' + (p.picks.length && pc ? p.picks.map(function (m) {
-      var idx = names(pc).indexOf(m.n);
-      return idx < 0 ? '' : moveHTML(pc, pc.m[idx], idx, 'view').replace('<article class="mv"', '<article class="mv' + (p.last === m.n ? ' locked' : '') + '"').replace('</article>', (p.last === m.n ? '<span class="lockbadge">' + (room.phase === 'play' && room.turn === s && room.used ? '本回合使用' : '上回合用過') + '</span>' : '') + '</article>');
-    }).join('') : '<span class="foot">場上還沒有招式</span>') + '</div>';
     var wkOn = !!WK[s];
-    h += '<button type="button" class="btn hptog" data-act="hpop" data-s="' + s + '" aria-expanded="' + !!HPOPEN[s] + '">' + (HPOPEN[s] ? '收起血量操作 ▲' : '血量操作 ▼') + '</button>';
-    if (HPOPEN[s]) {
+    {
     h += '<div class="hpbtns"><button type="button" class="btn wkbtn" data-act="rwk" data-s="' + s + '" aria-pressed="' + wkOn + '">弱點 +20</button></div>';
     h += '<div class="hpbtns">' + [-10, -20, -30, -40, -50, -60, -70, -80, -90, -100, -120, 10, 30].map(function (d) { return '<button type="button" class="btn" data-act="rhp" data-s="' + s + '" data-d="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + (d < 0 && wkOn ? '<small style="font-size:.7em"> +20</small>' : '') + '</button>'; }).join('') + '</div>';
     h += '<div class="setrow"><label for="rhpin-' + s + '">直接設定 HP</label><input id="rhpin-' + s + '" type="number" inputmode="numeric" value="' + p.hp + '"></div>';
