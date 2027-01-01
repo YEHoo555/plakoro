@@ -1099,6 +1099,18 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       if (mm && mm[1] === '+' && room.hit) { var a = chg(room.hit.s, -n, '選手 ' + from + ' 角色骰成功追加'); room.hit.amt += -a; room.hit.bonus += -a; auto.push(txt); }
       else if (mm && mm[1] === 'S') { chg(from, -n, '選手 ' + from + ' 自傷'); auto.push(txt); }
       else if (mm && (mm[1] === 'H' || mm[1] === 'h')) { chg(from, n, '選手 ' + from + ' 回復'); auto.push(txt); }
+      else if (/此招式失敗|招式會失敗/.test(txt || '') && !/下一回合|下回合/.test(txt || '')) {
+        var back = 0;
+        if (room.hit) {
+          (room.fx || []).filter(function (f) { return f.s === room.hit.s && f.d < 0 && !f.tag; }).forEach(function (f) {
+            var p = room.players[f.s]; if (!p) return;
+            var nv = Math.min(999, p.hp - f.d); if (nv !== p.hp) { pushLog(f.s, p.hp, nv, '招式失敗，恢復傷害'); p.hp = nv; hpLock[f.s] = Date.now(); back += -f.d; }
+            f.d = 0;
+          });
+          room.hit.failed = true; room.hit.restored = back; room.hit.amt = 0;
+        }
+        auto.push(txt);
+      }
       else if (/對自己的傷害歸零/.test(txt || '')) {
         (room.fx || []).filter(function (f) { return f.tag === 'baseS'; }).forEach(function (f) {
           var p = room.players[f.s]; if (!p) return;
@@ -1360,7 +1372,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     else if (p.hp <= 0 && !(room.pend && room.turn === s)) st = '<span class="badge">已淘汰</span> 等待對戰結束';
     else if (room.turn === s) st = '<span class="badge go">輪到你</span> ' + (room.used ? '已出招，結束後換下一位' : '請出招');
     else st = '<span class="badge">等待中</span> 輪到 <b>' + tagOf(room.turn) + '選手 ' + room.turn + '</b>';
-    if (room.target === s && room.turn !== s) st += ' <span class="badge go">你被選為目標</span>' + (room.hit && room.hit.s === s ? ' 受到 <b>' + room.hit.amt + '</b> 點傷害' + (room.hit.weak ? '（弱點）' : '') : '');
+    if (room.target === s && room.turn !== s) st += ' <span class="badge go">你被選為目標</span>' + (room.hit && room.hit.s === s ? (room.hit.failed ? ' 對方招式失敗，傷害已恢復' : ' 受到 <b>' + room.hit.amt + '</b> 點傷害' + (room.hit.weak ? '（弱點）' : '')) : '');
     var tg = '';
     if (room.turn === s && !room.over && room.used && room.needR) {
       var en = activeSlots().filter(function (k) { var q = room.players[k]; return k !== s && q && q.hp > 0 && (!room.team || teamOf(k) !== teamOf(s)); });
@@ -1370,7 +1382,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       }).join('') + '</span></div>';
       if (!room.res && (!room.needT || room.target)) tg += '<div class="phase"><span>' + (room.needT ? '對 <b>選手 ' + room.target + '</b> ' : '') + '使用「' + esc(lastZh(p)) + '」，這招成功了嗎？</span><span class="refctl"><button type="button" class="btn prim big" data-act="result" data-v="ok">' + (isEvo ? '進化成功（自動進化）' : '技能成功') + '</button><button type="button" class="btn big" data-act="result" data-v="fail">' + (isEvo ? '進化失敗' : '技能失敗') + '</button></span></div>';
       if (room.res === 'ok' || (room.res === 'fail' && isEvo)) {
-        tg += '<div class="phase"><span>' + (isEvo ? (room.res === 'ok' ? '進化成功，已自動進化' : '進化失敗，角色骰子仍可判定') : '技能成功') + (room.hit ? '，已扣 <b>' + room.hit.amt + '</b> 傷害' + (room.hit.weak ? '（含弱點）' : '') : '') + '</span></div>';
+        tg += '<div class="phase"><span>' + (isEvo ? (room.res === 'ok' ? '進化成功，已自動進化' : '進化失敗，角色骰子仍可判定') : '技能成功') + (room.hit ? (room.hit.failed ? '，但角色骰判定招式失敗，已恢復對手 <b>' + room.hit.restored + '</b> 血量' : '，已扣 <b>' + room.hit.amt + '</b> 傷害' + (room.hit.weak ? '（含弱點）' : '')) : '') + '</span></div>';
         if (mvn && mvn.g.length && !room.grp) tg += '<div class="phase"><span>角色骰子結果？</span><span class="refctl">' + mvn.g.map(function (g, gi) {
           return '<button type="button" class="btn big grpbtn" data-act="group" data-i="' + gi + '"><span class="dirs">' + g.dirs.map(function (d) { return '<i class="dir" role="img" aria-label="' + d + '"><img src="' + DIRIMG[d] + '" alt="' + d + '"></i>'; }).join('') + '</span> 成功：' + dirIn(g.e.join('；')) + '</button>';
         }).join('') + '</span></div>';
@@ -1447,7 +1459,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
           if (room.needR) {
             if (room.res === 'fail') mv += '　<b>技能失敗</b>';
             else if (room.res === 'ok') {
-              mv += '　<b>技能成功</b>' + (room.hit ? '　<b>−' + room.hit.amt + '</b>' + (room.hit.weak ? '（含弱點 +20）' : '') + (room.hit.bonus ? '（含角色骰 +' + room.hit.bonus + '）' : '') : '');
+              mv += '　<b>技能成功</b>' + (room.hit ? (room.hit.failed ? '　<b>招式失敗，已恢復 ' + room.hit.restored + '</b>' : '　<b>−' + room.hit.amt + '</b>' + (room.hit.weak ? '（含弱點 +20）' : '') + (room.hit.bonus ? '（含角色骰 +' + room.hit.bonus + '）' : '')) : '');
               if (room.grp) mv += '　角色骰成功：' + room.grp.auto.concat(room.grp.manual.map(function (t) { return t + '（待手動）'; })).map(dirIn).join('；');
               else if (CH[p.ch] && moveOf(p) && moveOf(p).g.length) mv += '　等待角色骰結果';
             } else mv += '　待判定';
