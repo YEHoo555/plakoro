@@ -274,6 +274,8 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
 .fieldlist .pill { border: 1px solid var(--line); border-left: 5px solid var(--tc, var(--line)); border-radius: 8px; padding: 4px 8px; font-size: .84rem; font-weight: 700; }
 .fieldlist .pill.used { border-bottom: 3px solid var(--warn); }
 .log { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: .84rem; color: var(--muted); }
+.log li.ev { color: var(--fg); border-left: 3px solid var(--accent, #888); padding-left: 8px; }
+.hptog { width: 100%; min-height: 44px; margin-top: 8px; }
 .log b { color: var(--fg); font-family: var(--font-num); }
 .rp { display: flex; flex-direction: column; gap: 12px; }
 .rp h3 { margin: 0; font-size: .95rem; }
@@ -865,6 +867,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       catch (er) { var li2 = document.getElementById('rlink'); if (li2) { li2.focus(); li2.select(); } }
       return;
     }
+    if (act === 'hpop') { var hs = b.getAttribute('data-s'); HPOPEN[hs] = !HPOPEN[hs]; render(); return; }
     if (act === 'rwk') { var ws = b.getAttribute('data-s'); WK[ws] = !WK[ws]; render(); return; }
     if (act === 'rhp') {
       var rs = b.getAttribute('data-s'), rp = room && room.players[rs];
@@ -1026,12 +1029,17 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
 
   function pushLog(s, a, b, by) {
     room.log.push({ s: s, a: a, b: b, by: by, t: Date.now() });
-    if (room.log.length > 30) room.log.shift();
+    if (room.log.length > 80) room.log.shift();
+  }
+  function pushEv(text) {
+    room.log.push({ ev: text, t: Date.now() });
+    if (room.log.length > 80) room.log.shift();
   }
   function snapFor(role) {
     var r = JSON.parse(JSON.stringify(room));
     delete r.seatPid;
     if (isPlayerRole(role)) {
+      r.log = (r.log || []).filter(function (x) { return !x.ev; });
       if (r.target && role !== r.target && role !== r.turn) { r.target = null; r.hit = null; }
       if (role !== r.turn) r.mv = null;
       SL.forEach(function (k) {
@@ -1056,6 +1064,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var li = nx.m.map(function (m) { return m.n; }).indexOf(EVO_N);
     var d = dataFor(nx, nx.evo && nx.m.length <= 4 ? nx.m.map(function (m, i) { return i; }) : [], li >= 0 ? li : null, Math.max(0, nx.hp - lost));
     d.ready = p.ready; d.fixed = false; d.off = p.off || false;
+    pushEv('選手 ' + slot + ' 進化：' + p.tw + ' → ' + nx.tw);
     pushLog(slot, p.hp, d.hp, '進化成 ' + nx.tw);
     room.players[slot] = d; evoLock[slot] = Date.now(); hpLock[slot] = Date.now();
   }
@@ -1122,6 +1131,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       else manual.push(txt);
     });
     room.grp = { i: i, auto: auto, manual: manual };
+    pushEv('選手 ' + from + '「' + (mv.zh || mv.n) + '」角色骰成功（' + (g.dirs || '') + '）：' + (g.e || []).join('、') + (auto.length ? '　已自動：' + auto.join('、') : '') + (manual.length ? '　需手動：' + manual.join('、') : ''));
     room.pend = false;
     checkOut();
   }
@@ -1180,6 +1190,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     if (m.t === 'sync' && isPlayerRole(e.role)) hostSync(e.role, m.d);
     else if (m.t === 'target' && room.phase === 'play' && !room.over && room.used && room.needT && e.role === room.turn && enemiesOf(e.role).indexOf(m.s) >= 0 && !room.res) { room.target = m.s; broadcast(); }
     else if (m.t === 'result' && room.phase === 'play' && !room.over && room.used && room.needR && (!room.needT || room.target) && !room.res && e.role === room.turn) {
+      pushEv('選手 ' + room.turn + ' 使用「' + (room.mv ? (room.mv.zh || room.mv.n) : '?') + '」' + (room.needT && room.target ? ' → 選手 ' + room.target : '') + '：技能' + (m.v === 'ok' ? '成功' : '失敗'));
       if (m.v === 'ok') {
         room.res = 'ok'; if (room.needT) hitBase(room.mv, room.turn);
         if (room.mv) { room.pend = !!(room.mv.g.length && (room.mv.br || []).some(function (t) { return /^S\d+$/.test(t); })); baseSelf(room.mv, room.turn); }
@@ -1415,6 +1426,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     } catch (x) { return ''; }
   }
   var WK = {};
+  var HPOPEN = {};
   function lastZh(p) {
     if (!p || !p.last) return '';
     var m = p.picks.filter(function (x) { return x.n === p.last; })[0];
@@ -1478,16 +1490,19 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var pct = Math.max(0, Math.min(100, Math.round(p.hp / (p.max || 120) * 100)));
     h += ' ・ ' + esc(p.tw) + ' <span class="en" data-t="' + esc(p.t) + '">' + esc(p.t) + '</span>' + (p.w ? ' <span style="font-size:.8rem;font-weight:500;color:var(--muted)">弱點</span> <span class="en" data-t="' + esc(p.w) + '">' + esc(p.w) + '</span>' : '') + (room.phase === 'play' && room.turn === s && !room.over ? ' <span class="badge go">輪到</span>' : '') + '</h3>';
     h += '<div class="hpbig">' + p.hp + ' <small>/ ' + (p.max || 120) + '</small></div><div class="meter"><i class="' + (pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '') + '" style="width:' + pct + '%"></i></div>';
-    var wkOn = !!WK[s];
-    h += '<div class="hpbtns"><button type="button" class="btn wkbtn" data-act="rwk" data-s="' + s + '" aria-pressed="' + wkOn + '">弱點 +20</button></div>';
-    h += '<div class="hpbtns">' + [-10, -20, -30, -40, -50, -60, -70, -80, -90, -100, -120, 10, 30].map(function (d) { return '<button type="button" class="btn" data-act="rhp" data-s="' + s + '" data-d="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + (d < 0 && wkOn ? '<small style="font-size:.7em"> +20</small>' : '') + '</button>'; }).join('') + '</div>';
-    h += '<div class="setrow"><label for="rhpin-' + s + '">直接設定 HP</label><input id="rhpin-' + s + '" type="number" inputmode="numeric" value="' + p.hp + '"></div>';
     var pc = CH[p.ch];
     h += '<div class="refmoves">' + (p.picks.length && pc ? p.picks.map(function (m) {
       var idx = names(pc).indexOf(m.n);
       return idx < 0 ? '' : moveHTML(pc, pc.m[idx], idx, 'view').replace('<article class="mv"', '<article class="mv' + (p.last === m.n ? ' locked' : '') + '"').replace('</article>', (p.last === m.n ? '<span class="lockbadge">' + (room.phase === 'play' && room.turn === s && room.used ? '本回合使用' : '上回合用過') + '</span>' : '') + '</article>');
-    }).join('') : '<span class="foot">場上還沒有招式</span>') + '</div></article>';
-    return h;
+    }).join('') : '<span class="foot">場上還沒有招式</span>') + '</div>';
+    var wkOn = !!WK[s];
+    h += '<button type="button" class="btn hptog" data-act="hpop" data-s="' + s + '" aria-expanded="' + !!HPOPEN[s] + '">' + (HPOPEN[s] ? '收起血量操作 ▲' : '血量操作 ▼') + '</button>';
+    if (HPOPEN[s]) {
+    h += '<div class="hpbtns"><button type="button" class="btn wkbtn" data-act="rwk" data-s="' + s + '" aria-pressed="' + wkOn + '">弱點 +20</button></div>';
+    h += '<div class="hpbtns">' + [-10, -20, -30, -40, -50, -60, -70, -80, -90, -100, -120, 10, 30].map(function (d) { return '<button type="button" class="btn" data-act="rhp" data-s="' + s + '" data-d="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + (d < 0 && wkOn ? '<small style="font-size:.7em"> +20</small>' : '') + '</button>'; }).join('') + '</div>';
+    h += '<div class="setrow"><label for="rhpin-' + s + '">直接設定 HP</label><input id="rhpin-' + s + '" type="number" inputmode="numeric" value="' + p.hp + '"></div>';
+    }
+    return h + '</article>';
   }
   function refHTML() {
     var n = (room && room.n) || 2, play = room && room.phase === 'play';
@@ -1501,12 +1516,13 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       (play && !room.over ? '<button type="button" class="btn prim" data-act="endturn">結束當前回合</button><button type="button" class="btn" data-act="swap">' + (n === 2 ? '交換先後手' : '順序輪轉') + '</button>' : '') +
       '<button type="button" class="btn" data-act="reset">回到預備</button></div></section>';
     h += '<section class="pcard"><h3>排名・生命・當前技能</h3>' + (room ? boardHTML() : '') + '</section>';
-    h += '<div class="refgrid' + (n === 4 ? ' n4' : '') + '">' + activeSlots().map(refCard).join('') + '</div>';
-    var lg = room ? room.log.slice(-10).reverse() : [];
-    h += '<section class="pcard"><h3>血量紀錄</h3>' + (lg.length ? '<ul class="log">' + lg.map(function (x) {
+    var lg = room ? room.log.slice(-25).reverse() : [];
+    h += '<section class="pcard"><h3>對戰與血量紀錄</h3>' + (lg.length ? '<ul class="log">' + lg.map(function (x) {
       var dt = new Date(x.t), tm = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
+      if (x.ev) return '<li class="ev">' + tm + '　' + esc(x.ev) + '</li>';
       return '<li>' + tm + '　選手 ' + x.s + '　<b>' + x.a + ' → ' + x.b + '</b>（' + (x.b - x.a > 0 ? '+' : '') + (x.b - x.a) + '，' + x.by + '）</li>';
     }).join('') + '</ul>' : '<p class="foot" style="margin:0">還沒有紀錄。</p>') + '</section>';
+    h += '<div class="refgrid' + (n === 4 ? ' n4' : '') + '">' + activeSlots().map(refCard).join('') + '</div>';
     return h;
   }
   function roomUI() {
