@@ -490,6 +490,11 @@ button.mv[aria-pressed="true"] .face { box-shadow: 0 0 0 3px var(--accent); }
   .mv .bband { font-size: .72rem !important; }
 }
 @media (min-width: 900px) { .mv .mname { font-size: 1.3rem !important; } .mv .dm { font-size: 1.9rem !important; } .mv .efs { font-size: .9rem !important; } }
+.mv .mid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 4px; }
+.mv .mid::before { content: ""; }
+.mv .mid .mname { grid-column: 2; padding: 0 !important; text-align: center; max-width: 100%; }
+.mv .mid .dm { grid-column: 3; justify-self: end; }
+@media (max-width: 520px) { .mv .mid { grid-template-columns: minmax(0, .8fr) minmax(0, auto) minmax(0, .8fr); } }
 @media (prefers-reduced-motion: no-preference) { .mv, .ch, .btn { transition: border-color .12s, background-color .12s; } }
 </style>
 </head>
