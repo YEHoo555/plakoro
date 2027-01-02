@@ -454,10 +454,42 @@ button.mv[aria-pressed="true"] .face { box-shadow: 0 0 0 3px var(--accent); }
   .mv .efs { font-size: .95rem; }
   .mv .mname { font-size: 1.5rem; }
 }
-@media (max-width: 520px) { .mv .art { padding: 5px 7px; } }
+@media (max-width: 520px) { .mv .art { padding: 5px 7px; } .slots { grid-auto-rows: auto; } }
 .mv .face { min-height: max-content; }
 .mv .art { min-height: max-content; }
 @media (max-width: 520px) { .mv .face { aspect-ratio: auto; } .mv .art { flex: 0 0 auto; } .mv .efs { flex: 1 1 auto; justify-content: flex-start; } }
+
+/* tap-to-use card, smaller type, image-style face */
+.mv.tap { cursor: pointer; position: relative; text-align: left; }
+.mv.tap:active .face { filter: brightness(1.15); }
+.mv .lkov { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-weight: 800; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; font-size: .95rem; }
+.mv.locked .face { opacity: .4; }
+.mv.locked { opacity: 1; }
+.mv .art { position: relative; }
+.mv .art::before { content: ""; position: absolute; left: 0; top: 0; width: 22%; aspect-ratio: 1; background: linear-gradient(135deg, rgba(255,255,255,.22) 50%, transparent 50%); pointer-events: none; }
+.mv .en.corner { width: 26px; height: 26px; border-radius: 6px; margin: -2px 0 0 -4px; box-shadow: 0 0 0 1.5px #fff; }
+.mv .corner.spark { width: 26px; height: 26px; }
+.mv .corner.spark svg { width: 22px; height: 22px; }
+.mv .cst { background: none; border: 0; padding: 0; gap: 2px; max-width: 60%; }
+.mv .cst .en { width: 16px; height: 16px; border-radius: 4px; box-shadow: 0 0 0 1px #fff; }
+.mv .mtags { display: flex; gap: 3px; margin-top: 2px; }
+.mv .mtags .tag { font-size: .62rem; padding: 0 5px; }
+.mv .cpill { font-size: .66rem; padding: 1px 7px; margin-top: 2px; }
+.mv .mid { display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; position: relative; }
+.mv .mname { flex: 1; font-size: 1.15rem !important; -webkit-text-stroke: 4px #000; margin: 0; padding-left: 8%; }
+.mv .dm { font-size: 1.7rem !important; -webkit-text-stroke: 3.5px #fff; flex: none; margin: 0; }
+.mv .efs { font-size: .82rem !important; }
+.mv .efs .dir { border: 0; width: 30px; height: 30px; border-radius: 6px; }
+.mv .efs .dirs { gap: 4px; }
+.mv .bband { font-size: .8rem !important; padding: 5px 10px; }
+@media (max-width: 520px) {
+  .mv .mname { font-size: .92rem !important; padding-left: 0; }
+  .mv .dm { font-size: 1.35rem !important; }
+  .mv .efs { font-size: .74rem !important; }
+  .mv .efs .dir { width: 24px; height: 24px; }
+  .mv .bband { font-size: .72rem !important; }
+}
+@media (min-width: 900px) { .mv .mname { font-size: 1.3rem !important; } .mv .dm { font-size: 1.9rem !important; } .mv .efs { font-size: .9rem !important; } }
 @media (prefers-reduced-motion: no-preference) { .mv, .ch, .btn { transition: border-color .12s, background-color .12s; } }
 </style>
 </head>
@@ -888,9 +920,8 @@ button.mv[aria-pressed="true"] .face { box-shadow: 0 0 0 3px var(--accent); }
     var tags = (m.zh && m.tent ? '<span class="tag">暫譯</span>' : '') + (m.s ? '<span class="tag">' + TAG[m.s] + '</span>' : '');
     var inner =
       '<span class="face"><span class="art"><span class="arow">' + (evo ? '<span class="corner spark" aria-label="進化"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="#fff" d="M12 1c.6 5.4 2.6 8.4 8 10-5.4 1.6-7.4 4.6-8 10-.6-5.4-2.6-8.4-8-10 5.4-1.6 7.4-4.6 8-10z"/></svg></span>' : '<span class="en corner" data-t="' + m.t + '" title="傷害屬性">' + m.t + '</span>') +
-      '<span class="cpill">' + (evo ? esc(c.tw) + '→' + esc(CH[c.evo].tw) : esc(c.tw)) + '</span>' + (cost ? '<span class="cst" aria-label="能量需求">' + cost + '</span>' : '') + '</span>' +
-      '<span class="mname">' + (m.zh || m.n) + '</span>' + (m.zh ? '<span class="mkana">' + m.n + '</span>' : '') +
-      '<span class="brow2"><span class="mtags">' + tags + '</span><span class="dm">' + (m.d == null ? '—' : m.d) + '</span></span></span>' +
+      (evo ? '<span class="cpill">' + esc(c.tw) + '→' + esc(CH[c.evo].tw) + '</span>' : '') + (tags ? '<span class="mtags">' + tags + '</span>' : '') + (cost ? '<span class="cst" aria-label="能量需求">' + cost + '</span>' : '') + '</span>' +
+      '<span class="mid"><span class="mname">' + (m.zh || m.n) + '</span><span class="dm">' + (m.d == null ? '—' : m.d) + '</span></span></span>' +
       (base ? '<span class="bband">' + base + '</span>' : '') + '<span class="efs">' + efs + '</span></span>';
     if (mode === 'view') return '<article class="mv" data-t="' + m.t + '">' + inner + '</article>';
     if (mode === 'pool') {
@@ -899,10 +930,9 @@ button.mv[aria-pressed="true"] .face { box-shadow: 0 0 0 3px var(--accent); }
       return '<button type="button" class="mv" data-t="' + m.t + '" data-act="pick" data-i="' + i + '" aria-pressed="' + on + '"' + (blocked || pl ? ' disabled' : '') + '>' + inner +
         '<span class="lockbadge" style="color:var(--muted)">' + (pl ? (on ? '已上場（已鎖定）' : '已鎖定') : blocked ? '隊友已選，無法選' : on ? '已上場，點一下移除' : '點一下放上場') + '</span></button>';
     }
-    return '<article class="mv' + (locked ? ' locked' : '') + '" data-t="' + m.t + '">' + inner +
-      (locked ? '<span class="lockbadge">上回合用過，本回合不能選</span>' : '') +
-      '<span class="acts"><button type="button" class="btn prim" data-act="use" data-i="' + i + '"' + (locked || useBlock('use') ? ' disabled' : '') + '>使用這招</button>' +
-      '<button type="button" class="btn" data-act="pick" data-i="' + i + '"' + (picksLocked() ? ' disabled' : '') + '>移除</button></span></article>';
+    var mineNow = room && mySlot() && room.turn === mySlot() && room.used;
+    return '<button type="button" class="mv tap' + (locked ? ' locked' : '') + '" data-t="' + m.t + '" data-act="tap" data-i="' + i + '"' + (locked ? ' disabled' : '') + '>' +
+      inner.replace('</span></span>' + '', '</span></span>') + (locked ? '<span class="lkov">' + (mineNow ? '本回合使用' : '上回合用過了') + '</span>' : '') + '</button>';
   }
 
   function visible(m) {
@@ -1006,6 +1036,7 @@ button.mv[aria-pressed="true"] .face { box-shadow: 0 0 0 3px var(--accent); }
     if (act === 'result') { netSend({ t: 'result', v: b.getAttribute('data-v') }); return; }
     if (act === 'group') { netSend({ t: 'group', i: +b.getAttribute('data-i') }); return; }
     if (act === 'target') { netSend({ t: 'target', s: b.getAttribute('data-s') }); return; }
+    if (act === 'tap') act = (mySlot() && room && room.phase === 'setup') ? 'pick' : 'use';
     if ((act === 'use' || act === 'clearlast') && mySlot() && room) { var ub = useBlock(act); if (ub) { say(ub); return; } }
     if ((act === 'pick' || act === 'clearpicks') && picksLocked()) { say('已鎖定，不能更改場上招式。'); return; }
     if (act === 'devolve' && devoBlocked()) { say('預備或對戰中不能退回進化前。'); return; }
