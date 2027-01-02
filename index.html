@@ -351,6 +351,113 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
 .refgrid { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (min-width: 900px) { .refgrid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .opp .orow { display: block; }
+
+/* card template: header band, cost strip, effect panel (like the physical card) */
+.mv { padding: 0; gap: 0; overflow: hidden; border-radius: 12px; }
+.mv[data-t] { border: 2px solid var(--tc); border-left-width: 2px; background: var(--surface); }
+.mat .mv[data-t], .mv[data-t] { background: var(--surface); }
+.mv .top { align-items: center; padding: 8px 10px; background: var(--tc, var(--line)); color: var(--tf, var(--fg)); gap: 8px; }
+.mv .name { font-size: 1rem; line-height: 1.25; }
+.mv .kana { color: inherit; opacity: .8; }
+.mv .tag { color: inherit; border-color: currentColor; }
+.mv .dmg { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 99px; background: var(--surface); color: var(--fg); font-size: 1.3rem; border: 2px solid color-mix(in srgb, var(--tc, #888) 60%, #000); }
+.mv .dmg small { display: none; }
+.mv .cost { padding: 6px 10px; min-height: 34px; align-items: center; background: color-mix(in srgb, var(--tc, #888) 16%, var(--surface)); border-bottom: 1px solid var(--line); }
+.mv .efs { padding: 8px 10px 10px; flex: 1; }
+.mv .acts, .mv .lockbadge { margin: 0 10px 10px; }
+.mv .lockbadge { display: block; }
+/* 2 x 2 field, phone and desktop */
+.slots { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.refmoves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.slots .dg { grid-template-columns: 1fr; gap: 4px; }
+.slots .dirs { max-width: none; }
+@media (max-width: 520px) {
+  .slots { gap: 8px; }
+  .mv .top { padding: 6px 8px; gap: 6px; }
+  .mv .name { font-size: .88rem; }
+  .mv .kana { display: none; }
+  .mv .dmg { min-width: 36px; height: 36px; font-size: 1.05rem; }
+  .mv .cost { padding: 5px 8px; gap: 3px; }
+  .mv .efs { padding: 6px 8px 8px; font-size: .78rem; }
+  .slots .dir { width: 24px; height: 24px; }
+  .mv .acts, .mv .lockbadge { margin: 0 8px 8px; }
+  .mv .acts { flex-direction: column; }
+  .pool { grid-template-columns: 1fr; }
+}
+.slots, .refmoves.one { grid-auto-rows: 1fr; }
+.slots > *, .slots .mv { height: 100%; }
+.slots .mv { min-height: 168px; }
+@media (max-width: 520px) { .slots .mv { min-height: 150px; } }
+/* desktop */
+@media (min-width: 900px) {
+  #hpin { min-width: 76px; }
+  .wrap { max-width: 1120px; }
+  .pool { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mv .name { font-size: 1.08rem; }
+  .mv .efs { font-size: .92rem; }
+  .chars { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+
+/* physical-card format: art panel (type colour) + black effect band */
+.mv { padding: 0; gap: 0; overflow: hidden; border-radius: 14px; background: #000 !important; border: 2px solid #000; color: #fff; }
+.mv[data-t] { border: 2px solid color-mix(in srgb, var(--tc, #888) 70%, #000); background: #000 !important; }
+.mv .art { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px 8px; min-height: 104px; color: #fff;
+  background: radial-gradient(ellipse at 62% 38%, color-mix(in srgb, var(--tc, #888) 38%, #fff) 0%, color-mix(in srgb, var(--tc, #888) 70%, #000) 34%, color-mix(in srgb, var(--tc, #888) 22%, #000) 75%, #000 100%); }
+.mv .arow { display: flex; align-items: flex-start; gap: 6px; }
+.mv .en.corner { width: 34px; height: 34px; border-radius: 9px; flex: none; margin: -2px 0 0 -4px; box-shadow: 0 0 0 2px #fff; }
+.mv .cpill { background: #000; color: #fff; font-weight: 700; font-size: .78rem; padding: 2px 9px; border-radius: 7px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mv .cst { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; background: #fff; border-radius: 8px; padding: 3px 4px; max-width: 46%; flex: none; }
+.mv .cst .en { width: 20px; height: 20px; border-radius: 5px; }
+.mv .mname { text-align: center; font-weight: 900; font-size: 1.35rem; line-height: 1.15; color: #fff; overflow-wrap: anywhere; margin: auto 0 0;
+  -webkit-text-stroke: 5px #000; paint-order: stroke fill; text-shadow: 0 2px 0 #000; }
+.mv .mkana { text-align: center; font-size: .66rem; color: #fff; opacity: .85; text-shadow: 0 1px 2px #000; }
+.mv .brow2 { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; min-height: 28px; }
+.mv .mtags { display: flex; gap: 4px; flex-wrap: wrap; }
+.mv .mtags .tag { color: #fff; border-color: #fff; background: rgba(0,0,0,.55); margin: 0; }
+.mv .dm { margin-left: auto; font-family: var(--font-num); font-weight: 900; font-style: italic; font-size: 2rem; line-height: 1; color: #e3262e; -webkit-text-stroke: 4px #fff; paint-order: stroke fill; letter-spacing: -.02em; }
+.mv .efs { background: #000; color: #fff; padding: 8px 10px 10px; flex: 1; font-size: .88rem; }
+.mv .efs .dir { border-color: #fff; }
+.mv .acts, .mv .lockbadge { margin: 0; padding: 8px 10px 10px; background: #000; }
+.mv .acts { display: flex; }
+.mv .lockbadge { display: block; color: #ffd24a !important; }
+@media (max-width: 520px) {
+  .mv .art { min-height: 96px; padding: 6px 8px; }
+  .mv .en.corner { width: 28px; height: 28px; }
+  .mv .cpill { font-size: .68rem; padding: 1px 6px; }
+  .mv .cst .en { width: 16px; height: 16px; }
+  .mv .mname { font-size: 1.02rem; -webkit-text-stroke: 4px #000; }
+  .mv .dm { font-size: 1.5rem; -webkit-text-stroke: 3px #fff; }
+  .mv .efs { padding: 6px 8px 8px; font-size: .78rem; }
+  .mv .acts, .mv .lockbadge { padding: 6px 8px 8px; }
+}
+@media (min-width: 900px) { .mv .mname { font-size: 1.5rem; } .mv .dm { font-size: 2.3rem; } .mv .efs { font-size: .95rem; } }
+.mv .btn:not(.prim) { color: #1b1b1b; background: #fff; }
+.mv .bband { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; color: #fff; font-weight: 700; font-size: .9rem; line-height: 1.35; background: color-mix(in srgb, var(--tc, #888) 72%, #000); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.mv .corner.spark { width: 34px; height: 34px; flex: none; margin: -2px 0 0 -2px; display: grid; place-items: center; filter: drop-shadow(0 0 3px #000); }
+@media (max-width: 520px) { .mv .corner.spark { width: 28px; height: 28px; } .mv .corner.spark svg { width: 24px; height: 24px; } .mv .bband { padding: 6px 8px; font-size: .78rem; } }
+
+/* true card proportion: 2 : 1 face, buttons sit below it */
+.mv, .mv[data-t], .mat .mv[data-t], button.mv[data-t], button.mv[aria-pressed="true"][data-t] { background: none !important; border: 0 !important; border-radius: 0; color: var(--fg); overflow: visible; padding: 0; gap: 6px; box-shadow: none; }
+.mv .face { display: flex; flex-direction: column; aspect-ratio: 2 / 1; width: 100%; min-width: 0; background: #000; color: #fff; border-radius: 14px; overflow: hidden; border: 2px solid color-mix(in srgb, var(--tc, #888) 70%, #000); text-align: left; }
+button.mv[aria-pressed="true"] .face { box-shadow: 0 0 0 3px var(--accent); }
+.mv .art { flex: 1 1 48%; min-height: 0; padding: 6px 10px; }
+.mv .efs { flex: 1 1 52%; justify-content: center; gap: 6px; }
+.mv .cst { background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.55); }
+.mv .acts, .mv .lockbadge { padding: 0; background: none; }
+.mv .lockbadge { color: var(--warn) !important; }
+.slots { max-width: 940px; margin-inline: auto; width: 100%; }
+.slots .mv { min-height: 0 !important; height: auto; }
+.slots > * { height: auto; }
+@media (min-width: 521px) {
+  .slots .dg { grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
+  .slots .dirs { flex-wrap: nowrap; }
+  .mv .efs { font-size: .95rem; }
+  .mv .mname { font-size: 1.5rem; }
+}
+@media (max-width: 520px) { .mv .art { padding: 5px 7px; } }
+.mv .face { min-height: max-content; }
+.mv .art { min-height: max-content; }
+@media (max-width: 520px) { .mv .face { aspect-ratio: auto; } .mv .art { flex: 0 0 auto; } .mv .efs { flex: 1 1 auto; justify-content: flex-start; } }
 @media (prefers-reduced-motion: no-preference) { .mv, .ch, .btn { transition: border-color .12s, background-color .12s; } }
 </style>
 </head>
@@ -453,12 +560,12 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
 'ひっかける|草|草|10||上前左右:+10\n' +
 'プチドレイン|草|草草|20||上前:H20\n' +
 'タネばくだん|草|草草草|20||上左右:+30\n' +
-'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~角色骰成功時：自己獲得新的回合（進化骰子失敗也照樣進行），但不能連續 2 次使用進化機會|') },
+'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~自己獲得新的回合（進化骰子失敗也照樣進行）|') },
     { k: 'ivysaur', tw: '妙蛙草', jp: 'フシギソウ', t: '草', hp: 150, w: '炎', evo: 'venusaur', hid: true, src: '進化套組 妙蛙花 01', m: P(
 'リーフタックル|草|草草草|20||上前左右:+20\n' +
 'ねむりごな|草|草草草草|20||上左右:~對手下一回合，對手招式的角色骰擲出「後」「左」「右」的話，該招式會失敗\n' +
 'メガドレイン|草|草草草草草|40||上前:H50\n' +
-'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~角色骰成功時：自己獲得新的回合（進化骰子失敗也照樣進行），但不能連續 2 次使用進化機會|') },
+'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~自己獲得新的回合（進化骰子失敗也照樣進行）|') },
     { k: 'venusaur', tw: '妙蛙花', jp: 'フシギバナ', t: '草', hp: 180, w: '炎', hid: true, src: '進化套組 妙蛙花 01', m: P(
 'パワードレイン|草|草草草草草|30||上前左右:O2\n' +
 'こうごうせい|草|草草草草草|-|H20|上後:h40\n' +
@@ -478,12 +585,12 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
 'もやす|炎|炎|10||上前:+20\n' +
 'ほのおのツメ|炎|炎炎|20||上前後:+20\n' +
 'ヒートタックル|炎|炎炎炎|30||上前:+40/下後:S20\n' +
-'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~角色骰成功時：自己獲得新的回合（進化骰子失敗也照樣進行），但不能連續 2 次使用進化機會|') },
+'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~自己獲得新的回合（進化骰子失敗也照樣進行）|') },
     { k: 'charmeleon', tw: '火恐龍', jp: 'リザード', t: '炎', hp: 150, w: '水', evo: 'charizard', hid: true, src: '進化套組 噴火龍 02', m: P(
 'ひをはく|炎|炎炎炎|20||上前:+40\n' +
 'あついえんまく|炎|炎炎炎炎|30||上左右:~對手下一回合，對手招式的角色骰擲出「下」或「後」的話，該招式會失敗\n' +
 'フレアテール|炎|炎炎炎炎炎|50||上前:+30/下後:~此招式失敗\n' +
-'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~角色骰成功時：自己獲得新的回合（進化骰子失敗也照樣進行），但不能連續 2 次使用進化機會|') },
+'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~自己獲得新的回合（進化骰子失敗也照樣進行）|') },
     { k: 'charizard', tw: '噴火龍', jp: 'リザードン', t: '炎', hp: 180, w: '水', hid: true, src: '進化套組 噴火龍 02', m: P(
 'フレイムアクセル|炎|炎炎炎炎|20||上前後:M2\n' +
 'ほのおのつばさ|炎|炎炎炎炎炎|40||上左右:+40/下:S30\n' +
@@ -503,12 +610,12 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
 'みずかけ|水|水|10||上後左右:+10\n' +
 'こうらタックル|水|水水|20||上下後:R10\n' +
 'かいてんアタック|水|水水水|20||上後左右:+20\n' +
-'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~角色骰成功時：自己獲得新的回合（進化骰子失敗也照樣進行），但不能連續 2 次使用進化機會|') },
+'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~自己獲得新的回合（進化骰子失敗也照樣進行）|') },
     { k: 'wartortle', tw: '卡咪龜', jp: 'カメール', t: '水', hp: 150, w: '雷', evo: 'blastoise', hid: true, src: '進化套組 水箭龜 03', m: P(
 'スプラッシュ|水|水水水|20||上左右:+30\n' +
 'こうらプレス|水|水水水水|30||上前後:R30\n' +
 'アクアテール|水|水水水水水|40||上後:+30\n' +
-'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~角色骰成功時：自己獲得新的回合（進化骰子失敗也照樣進行），但不能連續 2 次使用進化機會|') },
+'進化チャンス！|無||-|~同時擲進化骰子和角色骰子，擲出〔進化〕就進化！再回復 30 HP|上:~自己獲得新的回合（進化骰子失敗也照樣進行）|') },
     { k: 'blastoise', tw: '水箭龜', jp: 'カメックス', t: '水', hp: 180, w: '雷', hid: true, src: '進化套組 水箭龜 03', m: P(
 'こうらストライク|水|水水水水|30||上後左右:R30\n' +
 'ダブルランチャー|水|水水水水水|-|~此招式共擲 2 次角色骰|上前後:~每次角色骰成功，追加 50 傷害\n' +
@@ -772,16 +879,19 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     var picks = S.picks[c.k];
     var locked = mode === 'field' && S.last[c.k] === i;
     var cost = m.c.split('').map(function (x) { return '<span class="en" data-t="' + x + '">' + x + '</span>'; }).join('');
-    var efs = m.b.map(function (e) { return '<span class="ef">' + dirIn(e) + '</span>'; }).join('');
-    efs += m.g.map(function (g) {
+    var base = m.b.map(function (e) { return '<span class="ef">' + dirIn(e) + '</span>'; }).join('');
+    var efs = m.g.map(function (g) {
       return '<span class="dg"><span class="dirs">' + g.dirs.map(function (d) { return '<i class="dir" role="img" aria-label="' + d + '"><img src="' + DIRIMG[d] + '" alt="' + d + '"></i>'; }).join('') +
         '</span><span class="ef">' + dirIn(g.e.join('；')) + '</span></span>';
     }).join('');
+    var evo = m.n === EVO_N && c.evo && CH[c.evo];
+    var tags = (m.zh && m.tent ? '<span class="tag">暫譯</span>' : '') + (m.s ? '<span class="tag">' + TAG[m.s] + '</span>' : '');
     var inner =
-      '<span class="top"><span class="name">' + nameHTML(m) + '</span>' +
-      '<span class="dmg">' + (m.d == null ? '—' : m.d) + '<small><span class="en" data-t="' + m.t + '" title="傷害屬性">' + m.t + '</span> 傷害</small></span></span>' +
-      '<span class="cost" aria-label="能量需求">' + cost + '</span>' +
-      '<span class="efs">' + efs + '</span>';
+      '<span class="face"><span class="art"><span class="arow">' + (evo ? '<span class="corner spark" aria-label="進化"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="#fff" d="M12 1c.6 5.4 2.6 8.4 8 10-5.4 1.6-7.4 4.6-8 10-.6-5.4-2.6-8.4-8-10 5.4-1.6 7.4-4.6 8-10z"/></svg></span>' : '<span class="en corner" data-t="' + m.t + '" title="傷害屬性">' + m.t + '</span>') +
+      '<span class="cpill">' + (evo ? esc(c.tw) + '→' + esc(CH[c.evo].tw) : esc(c.tw)) + '</span>' + (cost ? '<span class="cst" aria-label="能量需求">' + cost + '</span>' : '') + '</span>' +
+      '<span class="mname">' + (m.zh || m.n) + '</span>' + (m.zh ? '<span class="mkana">' + m.n + '</span>' : '') +
+      '<span class="brow2"><span class="mtags">' + tags + '</span><span class="dm">' + (m.d == null ? '—' : m.d) + '</span></span></span>' +
+      (base ? '<span class="bband">' + base + '</span>' : '') + '<span class="efs">' + efs + '</span></span>';
     if (mode === 'view') return '<article class="mv" data-t="' + m.t + '">' + inner + '</article>';
     if (mode === 'pool') {
       var on = picks.indexOf(i) >= 0;
