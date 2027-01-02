@@ -275,6 +275,8 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
 .fieldlist .pill.used { border-bottom: 3px solid var(--warn); }
 .log { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: .84rem; color: var(--muted); }
 .log li.ev { color: var(--fg); border-left: 3px solid var(--accent, #888); padding-left: 8px; }
+.spec { display: block; font-weight: 500; font-size: .74rem; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.refmoves.one { grid-template-columns: 1fr; }
 .hptog { width: 100%; min-height: 44px; margin-top: 8px; }
 .log b { color: var(--fg); font-family: var(--font-num); }
 .rp { display: flex; flex-direction: column; gap: 12px; }
@@ -1085,6 +1087,11 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     });
     room.fx = []; room.hit = null; room.grp = null;
   }
+  function dirDmgN(txt) {
+    var mm = /造成\s*(\d+)\s*傷害/.exec(txt || '');
+    return mm && !/若|倍|最後|下一回合|下回合/.test(txt) ? +mm[1] : 0;
+  }
+  function hasDirDmg(mv) { return !!mv && mv.d == null && mv.g.some(function (g) { return g.e.some(dirDmgN); }); }
   function hitBase(mv, from) {
     var tk = room.target, tp = room.players[tk];
     if (!mv || mv.d == null || !tp) return;
@@ -1108,6 +1115,11 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       if (mm && mm[1] === '+' && room.hit) { var a = chg(room.hit.s, -n, '選手 ' + from + ' 角色骰成功追加'); room.hit.amt += -a; room.hit.bonus += -a; auto.push(txt); }
       else if (mm && mm[1] === 'S') { chg(from, -n, '選手 ' + from + ' 自傷'); auto.push(txt); }
       else if (mm && (mm[1] === 'H' || mm[1] === 'h')) { chg(from, n, '選手 ' + from + ' 回復'); auto.push(txt); }
+      else if (dirDmgN(txt) && room.target && room.players[room.target]) {
+        var dn = dirDmgN(txt), tp = room.players[room.target], wk = !!(mv.t && tp.w && mv.t === tp.w), aa = chg(room.target, -(dn + (wk ? 20 : 0)), '選手 ' + from + ' 角色骰傷害' + (wk ? '（弱點）' : ''));
+        if (!room.hit) room.hit = { s: room.target, amt: 0, dmg: 0, weak: wk, bonus: 0 };
+        room.hit.amt += -aa; room.hit.bonus += -aa; room.hit.weak = room.hit.weak || wk; auto.push(txt);
+      }
       else if (/此招式失敗|招式會失敗/.test(txt || '') && !/下一回合|下回合/.test(txt || '')) {
         var back = 0;
         if (room.hit) {
@@ -1251,7 +1263,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
         if (room.turn !== slot || room.used || room.over) d.last = prevLast;
         else {
           room.used = true; room.res = null; var mv0 = moveOf(d), en0 = enemiesOf(slot);
-          room.needT = !!(mv0 && mv0.d != null && en0.length > 0); room.needR = !!(mv0 && (mv0.d != null || mv0.g.length > 0)); room.mv = mv0 ? JSON.parse(JSON.stringify(mv0)) : null; room.target = room.needT && en0.length === 1 ? en0[0] : null; room.res = null; room.fx = []; room.grp = null;
+          room.needT = !!(mv0 && (mv0.d != null || hasDirDmg(mv0)) && en0.length > 0); room.needR = !!(mv0 && (mv0.d != null || mv0.g.length > 0)); room.mv = mv0 ? JSON.parse(JSON.stringify(mv0)) : null; room.target = room.needT && en0.length === 1 ? en0[0] : null; room.res = null; room.fx = []; room.grp = null;
         }
       }
       else if (room.turn !== slot || room.over) d.last = prevLast;
@@ -1444,6 +1456,19 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
     dead.forEach(function (k, i) { res.push({ s: k, r: alive.length + i + 1 }); });
     return res;
   }
+  function specNote(p) {
+    var m = moveOf(p); if (!m) return '';
+    var it = m.b.map(function (e) { return dirIn(e); });
+    m.g.forEach(function (g) { it.push(g.dirs.join('') + '：' + dirIn(g.e.join('；'))); });
+    return it.length ? '<small class="spec">特殊能力：' + it.join('　／　') + '</small>' : '';
+  }
+  function curCardHTML() {
+    if (!room || room.phase !== 'play' || room.over || !room.turn) return '';
+    var p = room.players[room.turn], pc = p && CH[p.ch], m = p && moveOf(p);
+    if (!pc || !m || !room.used) return '<section class="pcard"><h3>目前出招</h3><p class="foot" style="margin:0">' + tagOf(room.turn) + '選手 ' + room.turn + ' 尚未出招。</p></section>';
+    var idx = names(pc).indexOf(m.n);
+    return '<section class="pcard"><h3>目前出招　' + tagOf(room.turn) + '選手 ' + room.turn + '・' + esc(p.tw) + '</h3><div class="refmoves one">' + (idx < 0 ? '' : moveHTML(pc, pc.m[idx], idx, 'view')) + '</div></section>';
+  }
   function boardHTML() {
     var rk = ranking();
     if (!rk.length) return '<p class="foot" style="margin:0">還沒有選手加入。</p>';
@@ -1480,7 +1505,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       }
       else mv = '上次技能：' + (lastZh(p) ? esc(lastZh(p)) : '—');
       return '<div class="brow' + (playing && room.turn === x.s && !room.over ? ' turn' : '') + (p.hp <= 0 ? ' out' : '') + '"><span class="rk">' + x.r + '</span>' +
-        '<span class="who">' + tagOf(x.s) + '選手 ' + x.s + '・' + esc(p.tw) + '</span><span class="hpn">' + p.hp + '<small style="font-weight:500;color:var(--muted)"> / ' + (p.max || 120) + '</small></span>' +
+        '<span class="who">' + tagOf(x.s) + '選手 ' + x.s + '・' + esc(p.tw) + (room.phase === 'play' && room.turn === x.s && room.used ? specNote(p) : '') + '</span><span class="hpn">' + p.hp + '<small style="font-weight:500;color:var(--muted)"> / ' + (p.max || 120) + '</small></span>' +
         '<span class="mvnow">' + mv + '</span></div>';
     }).join('') + '</div>';
   }
@@ -1510,6 +1535,7 @@ body.isref #mat, body.isref #poolsec, body.isref #legend, body.isref #topbar, bo
       (play && !room.over ? '<button type="button" class="btn prim" data-act="endturn">結束當前回合</button><button type="button" class="btn" data-act="swap">' + (n === 2 ? '交換先後手' : '順序輪轉') + '</button>' : '') +
       '<button type="button" class="btn" data-act="reset">回到預備</button></div></section>';
     h += '<section class="pcard"><h3>排名・生命・當前技能</h3>' + (room ? boardHTML() : '') + '</section>';
+    h += curCardHTML();
     var lg = room ? room.log.slice(-25).reverse() : [];
     h += '<section class="pcard"><h3>對戰與血量紀錄</h3>' + (lg.length ? '<ul class="log">' + lg.map(function (x) {
       var dt = new Date(x.t), tm = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
